@@ -7,6 +7,7 @@ struct PopoverView: View {
     var onOpenSettings: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openSettings) private var openSettingsAction
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -149,12 +150,13 @@ struct PopoverView: View {
 
     private var footerBar: some View {
         TimelineView(.periodic(from: .now, by: 10)) { context in
-            let sevenDayTotal = store.snapshot
-                .combinedDailyTotals(days: 7, now: context.date)
-                .reduce(0) { $0 + $1.tokens.totalTokens }
+            let sevenDays = store.snapshot.combinedDailyTotals(days: 7, now: context.date)
+            let sevenDayTotal = sevenDays.reduce(0) { $0.saturatingAdd($1.tokens.totalTokens) }
 
             HStack(spacing: 8) {
                 HStack(spacing: 6) {
+                    SparklineView(dailyTotals: sevenDays, width: 56, height: 16)
+
                     Text(sevenDayTotal > 0 ? "7d: \(TokenFormatter.compact(sevenDayTotal))" : "Last 7 days")
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(.secondary)
@@ -190,8 +192,8 @@ struct PopoverView: View {
             onOpenSettings()
             return
         }
-        NSApp.activate(ignoringOtherApps: true)
-        NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+        NSApp.activate()
+        openSettingsAction()
     }
 
     private func relativeUpdatedText(from updatedAt: Date, to now: Date) -> String {

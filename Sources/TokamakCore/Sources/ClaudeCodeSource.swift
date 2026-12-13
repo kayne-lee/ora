@@ -94,21 +94,25 @@ public actor ClaudeCodeSource: UsageSource {
         fileCache = fileCache.filter { discoveredSet.contains($0.key) }
 
         let decoder = JSONDecoder()
+        var activeURLs: [URL] = []
 
         for file in discoveredFiles {
             if let mtime = file.modificationDate, mtime < scanCutoff {
-                // File hasn't been touched since before our widest window.
                 continue
             }
             updateCache(for: file, decoder: decoder)
+            activeURLs.append(file.url)
         }
 
-        // Deduplicate across files too (in case a message id appears across subagent/session logs).
+        // Sort URLs deterministically before cross-file deduplication.
+        activeURLs.sort { $0.path(percentEncoded: false) < $1.path(percentEncoded: false) }
+
         var deduplicated: [String: ParsedUsageRecord] = [:]
         var totalMalformed = 0
         var totalNonEmptyLines = 0
 
-        for (_, state) in fileCache {
+        for url in activeURLs {
+            guard let state = fileCache[url] else { continue }
             totalMalformed += state.malformedLineCount
             totalNonEmptyLines += state.nonEmptyLineCount
             for (key, record) in state.recordsByKey {
@@ -240,6 +244,7 @@ public actor ClaudeCodeSource: UsageSource {
         let url: URL
         let modificationDate: Date?
         let fileSize: UInt64
+        let fileIdentifier: UInt64?
     }
 
     private func discoverJSONLFiles() -> [DiscoveredFile] {
@@ -260,11 +265,14 @@ public actor ClaudeCodeSource: UsageSource {
                   values.isRegularFile == true else {
                 continue
             }
+            let attrs = try? fm.attributesOfItem(atPath: fileURL.path(percentEncoded: false))
+            let fileId = (attrs?[.systemFileNumber] as? NSNumber)?.uint64Value
             results.append(
                 DiscoveredFile(
                     url: fileURL,
                     modificationDate: values.contentModificationDate,
-                    fileSize: UInt64(max(0, values.fileSize ?? 0))
+                    fileSize: UInt64(max(0, values.fileSize ?? 0)),
+                    fileIdentifier: fileId
                 )
             )
         }
@@ -274,114 +282,123 @@ public actor ClaudeCodeSource: UsageSource {
     private func updateCache(for file: DiscoveredFile, decoder: JSONDecoder) {
         var state = fileCache[file.url] ?? CachedFileState()
 
-        if let cachedMtime = state.modificationDate,
-           let currentMtime = file.modificationDate,
-           cachedMtime == currentMtime,
-           state.fileSize == file.fileSize,
-           state.offset == file.fileSize {
+        let sameIdentifier = state.fileIdentifier != nil && state.fileIdentifier == file.fileIdentifier
+        let sameMtime = state.modificationDate != nil && state.modificationDate == file.modificationDate
+
+        if sameIdentifier && sameMtime && state.fileSize == file.fileSize && state.offset == file.fileSize {
             return
         }
 
-        guard let readResult = try? IncrementalLineReader.readNewLines(
+        // If mtime changed while file size remained equal to our committed offset (in-place same-size overwrite),
+        // force a clean re-read from byte 0.
+        let inPlaceSameSizeOverwrite = sameIdentifier && !sameMtime && file.fileSize == state.offset && state.offset > 0
+
+        let fallbackProject = Self.projectName(fromFolderOf: file.url, rootDirectory: rootDirectory)
+        let fallbackSession = file.url.deletingPathExtension().lastPathComponent
+        let filePath = file.url.path(percentEncoded: false)
+
+        guard let summary = try? IncrementalLineReader.forEachNewLine(
             from: file.url,
             startingAt: state.offset,
-            previousFileIdentifier: state.fileIdentifier
+            previousFileIdentifier: state.fileIdentifier,
+            forceReset: inPlaceSameSizeOverwrite,
+            onReset: {
+                state.recordsByKey.removeAll()
+                state.nextSyntheticIndex = 0
+                state.malformedLineCount = 0
+                state.nonEmptyLineCount = 0
+            },
+            handler: { lineData in
+                guard Self.hasNonWhitespaceBytes(lineData) else { return }
+                state.nonEmptyLineCount += 1
+
+                guard let raw = try? decoder.decode(RawLine.self, from: lineData) else {
+                    state.malformedLineCount += 1
+                    return
+                }
+
+                guard let usage = raw.message?.usage else {
+                    return
+                }
+
+                let tokens = TokenBreakdown(
+                    inputTokens: usage.inputTokens ?? 0,
+                    outputTokens: usage.outputTokens ?? 0,
+                    cacheCreationTokens: usage.cacheCreationInputTokens ?? 0,
+                    cacheReadTokens: usage.cacheReadInputTokens ?? 0
+                )
+                guard tokens.totalTokens > 0 else { return }
+
+                guard let tsString = raw.timestamp,
+                      let timestamp = TimestampParser.parseISO8601(tsString) else {
+                    state.malformedLineCount += 1
+                    return
+                }
+
+                let dedupKey: String
+                if let messageID = raw.message?.id, !messageID.isEmpty {
+                    dedupKey = "msg:\(messageID)"
+                } else if let requestID = raw.requestId, !requestID.isEmpty {
+                    dedupKey = "req:\(requestID)"
+                } else {
+                    dedupKey = "line:\(filePath):\(state.nextSyntheticIndex)"
+                    state.nextSyntheticIndex += 1
+                }
+
+                let projectName: String
+                if let cwd = raw.cwd, !cwd.isEmpty {
+                    let last = URL(fileURLWithPath: cwd).lastPathComponent
+                    projectName = (last.isEmpty || last == "/") ? fallbackProject : last
+                } else {
+                    projectName = fallbackProject
+                }
+
+                let model = Self.normalizedModelName(raw.message?.model)
+                let sessionId = (raw.sessionId?.isEmpty == false ? raw.sessionId! : fallbackSession)
+
+                let record = ParsedUsageRecord(
+                    timestamp: timestamp,
+                    sessionId: sessionId,
+                    projectName: projectName,
+                    model: model,
+                    tokens: tokens
+                )
+
+                if let existing = state.recordsByKey[dedupKey] {
+                    if Self.shouldReplace(existing: existing, with: record) {
+                        state.recordsByKey[dedupKey] = record
+                    }
+                } else {
+                    state.recordsByKey[dedupKey] = record
+                }
+            }
         ) else {
             return
         }
 
-        if readResult.didReset {
-            state.recordsByKey.removeAll()
-            state.nextSyntheticIndex = 0
-            state.malformedLineCount = 0
-            state.nonEmptyLineCount = 0
-        }
-
-        let fallbackProject = Self.projectName(fromFolderOf: file.url, rootDirectory: rootDirectory)
-        let fallbackSession = file.url.deletingPathExtension().lastPathComponent
-
-        for line in readResult.lines {
-            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { continue }
-            state.nonEmptyLineCount += 1
-
-            guard let data = trimmed.data(using: .utf8),
-                  let raw = try? decoder.decode(RawLine.self, from: data) else {
-                state.malformedLineCount += 1
-                continue
-            }
-
-            guard let usage = raw.message?.usage else {
-                continue
-            }
-
-            let tokens = TokenBreakdown(
-                inputTokens: usage.inputTokens ?? 0,
-                outputTokens: usage.outputTokens ?? 0,
-                cacheCreationTokens: usage.cacheCreationInputTokens ?? 0,
-                cacheReadTokens: usage.cacheReadInputTokens ?? 0
-            )
-            guard tokens.totalTokens > 0 else { continue }
-
-            guard let tsString = raw.timestamp,
-                  let timestamp = TimestampParser.parseISO8601(tsString) else {
-                state.malformedLineCount += 1
-                continue
-            }
-
-            let dedupKey: String
-            if let messageID = raw.message?.id, !messageID.isEmpty {
-                dedupKey = "msg:\(messageID)"
-            } else if let requestID = raw.requestId, !requestID.isEmpty {
-                dedupKey = "req:\(requestID)"
-            } else {
-                dedupKey = "line:\(file.url.path(percentEncoded: false)):\(state.nextSyntheticIndex)"
-                state.nextSyntheticIndex += 1
-            }
-
-            let projectName: String
-            if let cwd = raw.cwd, !cwd.isEmpty {
-                let last = URL(fileURLWithPath: cwd).lastPathComponent
-                projectName = last.isEmpty ? fallbackProject : last
-            } else {
-                projectName = fallbackProject
-            }
-
-            let model = Self.normalizedModelName(raw.message?.model)
-            let sessionId = (raw.sessionId?.isEmpty == false ? raw.sessionId! : fallbackSession)
-
-            let record = ParsedUsageRecord(
-                timestamp: timestamp,
-                sessionId: sessionId,
-                projectName: projectName,
-                model: model,
-                tokens: tokens
-            )
-
-            if let existing = state.recordsByKey[dedupKey] {
-                if shouldReplace(existing: existing, with: record) {
-                    state.recordsByKey[dedupKey] = record
-                }
-            } else {
-                state.recordsByKey[dedupKey] = record
-            }
-        }
-
-        state.offset = readResult.newOffset
-        state.fileIdentifier = readResult.fileIdentifier
+        state.offset = summary.newOffset
+        state.fileIdentifier = summary.fileIdentifier
         state.modificationDate = file.modificationDate
-        state.fileSize = readResult.fileSize
+        state.fileSize = summary.fileSize
         fileCache[file.url] = state
     }
 
     private func shouldReplace(existing: ParsedUsageRecord, with candidate: ParsedUsageRecord) -> Bool {
+        Self.shouldReplace(existing: existing, with: candidate)
+    }
+
+    private static func shouldReplace(existing: ParsedUsageRecord, with candidate: ParsedUsageRecord) -> Bool {
         if candidate.tokens.outputTokens != existing.tokens.outputTokens {
             return candidate.tokens.outputTokens > existing.tokens.outputTokens
         }
         if candidate.tokens.totalTokens != existing.tokens.totalTokens {
             return candidate.tokens.totalTokens > existing.tokens.totalTokens
         }
-        return candidate.timestamp >= existing.timestamp
+        return candidate.timestamp > existing.timestamp
+    }
+
+    private static func hasNonWhitespaceBytes(_ data: Data) -> Bool {
+        data.contains { $0 != 0x20 && $0 != 0x09 && $0 != 0x0D && $0 != 0x0A }
     }
 
     private static func normalizedModelName(_ raw: String?) -> String {
@@ -393,9 +410,12 @@ public actor ClaudeCodeSource: UsageSource {
 
     private static func projectName(fromFolderOf fileURL: URL, rootDirectory: URL) -> String {
         let rootPath = rootDirectory.standardizedFileURL.path(percentEncoded: false)
-        let filePath = fileURL.standardizedFileURL.path(percentEncoded: false)
-        let relative = filePath.hasPrefix(rootPath) ? String(filePath.dropFirst(rootPath.count)) : fileURL.deletingLastPathComponent().lastPathComponent
-        let firstComponent = relative.split(separator: "/").first.map(String.init) ?? fileURL.deletingLastPathComponent().lastPathComponent
+        let parentPath = fileURL.deletingLastPathComponent().standardizedFileURL.path(percentEncoded: false)
+        guard parentPath != rootPath else {
+            return "default"
+        }
+        let relative = parentPath.hasPrefix(rootPath) ? String(parentPath.dropFirst(rootPath.count)) : fileURL.deletingLastPathComponent().lastPathComponent
+        let firstComponent = relative.split(separator: "/").first.map(String.init) ?? ""
 
         if firstComponent.hasPrefix("-") {
             let parts = firstComponent.split(separator: "-").filter { !$0.isEmpty }

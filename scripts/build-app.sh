@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+APP_NAME="Tokamak"
+BUILD_DIR="$ROOT_DIR/build"
+APP_BUNDLE="$BUILD_DIR/$APP_NAME.app"
+CONTENTS_DIR="$APP_BUNDLE/Contents"
+MACOS_DIR="$CONTENTS_DIR/MacOS"
+RESOURCES_DIR="$CONTENTS_DIR/Resources"
+INFO_PLIST="$ROOT_DIR/Packaging/Info.plist"
+
+if [ ! -f "$INFO_PLIST" ]; then
+    echo "Error: Info.plist not found at $INFO_PLIST" >&2
+    exit 1
+fi
+
+cd "$ROOT_DIR"
+
+echo "Building $APP_NAME (release)..."
+swift build -c release "$@"
+
+BIN_DIR="$(swift build -c release "$@" --show-bin-path)"
+EXECUTABLE="$BIN_DIR/$APP_NAME"
+
+if [ ! -f "$EXECUTABLE" ]; then
+    echo "Error: Built executable not found at $EXECUTABLE" >&2
+    exit 1
+fi
+
+echo "Packaging $APP_BUNDLE..."
+rm -rf "$APP_BUNDLE"
+mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
+
+cp "$EXECUTABLE" "$MACOS_DIR/$APP_NAME"
+chmod +x "$MACOS_DIR/$APP_NAME"
+
+cp "$INFO_PLIST" "$CONTENTS_DIR/Info.plist"
+printf 'APPL????' > "$CONTENTS_DIR/PkgInfo"
+
+# Copy any non-test SwiftPM resource bundles emitted alongside the executable
+shopt -s nullglob
+BUNDLES=("$BIN_DIR"/*.bundle)
+if [ "${#BUNDLES[@]}" -gt 0 ]; then
+    for bundle in "${BUNDLES[@]}"; do
+        bundle_name="$(basename "$bundle")"
+        case "$bundle_name" in
+            *Tests.bundle)
+                continue
+                ;;
+        esac
+        cp -R "$bundle" "$RESOURCES_DIR/"
+    done
+fi
+shopt -u nullglob
+
+echo "Successfully packaged: $APP_BUNDLE"

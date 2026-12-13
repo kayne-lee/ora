@@ -380,7 +380,7 @@ public enum TokenFormatter {
     }
 }
 
-extension Int {
+public extension Int {
     /// Token counts come from untrusted logs; clamp instead of trapping on overflow.
     func saturatingAdd(_ other: Int) -> Int {
         let (sum, overflow) = addingReportingOverflow(other)

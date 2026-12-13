@@ -1,50 +1,49 @@
 import AppKit
 import SwiftUI
+import TokamakCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    var onTerminate: (() -> Void)?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApplication.shared.setActivationPolicy(.accessory)
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        onTerminate?()
     }
 }
 
 @main
 struct TokamakApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var store: UsageStore
+
+    init() {
+        let store = UsageStore(sources: [
+            ClaudeCodeSource(),
+            CodexSource(),
+            GeminiSource()
+        ])
+        store.start()
+        _store = State(initialValue: store)
+    }
 
     var body: some Scene {
         MenuBarExtra {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text("Tokamak")
-                        .font(.headline)
-                    Spacer()
-                    Text("Today")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-
-                Divider()
-
-                Text("Token burn monitor ready.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-
-                Divider()
-
-                HStack {
-                    Spacer()
-                    Button("Quit Tokamak") {
-                        NSApplication.shared.terminate(nil)
+            PopoverView(store: store)
+                .onAppear {
+                    let activeStore = store
+                    appDelegate.onTerminate = { [weak activeStore] in
+                        activeStore?.stop()
                     }
-                    .keyboardShortcut("q")
                 }
-            }
-            .padding(16)
-            .frame(width: 340)
         } label: {
-            Image(systemName: "circle.circle")
-                .accessibilityLabel("Tokamak")
+            MenuBarLabelView(
+                snapshot: store.snapshot,
+                showPercent: store.showPercentInMenuBar
+            )
         }
         .menuBarExtraStyle(.window)
     }

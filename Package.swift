@@ -30,7 +30,10 @@ let package = Package(
         .testTarget(
             name: "TokamakTests",
             dependencies: ["TokamakCore"],
-            path: "Tests/TokamakTests"
+            path: "Tests/TokamakTests",
+            resources: [
+                .copy("Fixtures")
+            ]
         )
     ]
 )

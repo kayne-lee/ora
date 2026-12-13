@@ -17,7 +17,7 @@ public actor CodexSource: UsageSource {
         var currentModel: String
         var previousTotalUsage: RawTokenUsage?
         var records: [ParsedRecord] = []
-        var latestRateLimits: RateLimitSnapshot?
+        var rateLimitSnapshots: [RateLimitSnapshot] = []
         var malformedLineCount: Int = 0
         var nonEmptyLineCount: Int = 0
     }
@@ -36,28 +36,57 @@ public actor CodexSource: UsageSource {
         let secondary: RawRateLimitWindow?
     }
 
-    // Decodes ONLY metadata, token counts, and rate limits — never prompt/message content (PRD §7 Privacy).
-    private struct RawEvent: Decodable {
+    // Decodes ONLY envelope, metadata, token counts, and rate limits — never prompt/message content (PRD §7 Privacy).
+    private struct RawEnvelope: Decodable {
         let timestamp: String?
         let type: String?
-        let payload: RawPayload?
     }
 
-    private struct RawPayload: Decodable {
-        let type: String?
+    private struct RawSessionMetaEvent: Decodable {
+        let payload: SessionMetaPayload?
+    }
+
+    private struct SessionMetaPayload: Decodable {
         let id: String?
         let cwd: String?
         let model: String?
         let modelProvider: String?
-        let info: RawTokenInfo?
-        let rateLimits: RawRateLimits?
 
         enum CodingKeys: String, CodingKey {
-            case type
             case id
             case cwd
             case model
             case modelProvider = "model_provider"
+        }
+    }
+
+    private struct RawTurnContextEvent: Decodable {
+        let payload: TurnContextPayload?
+    }
+
+    private struct TurnContextPayload: Decodable {
+        let cwd: String?
+        let model: String?
+    }
+
+    private struct RawEventMsgEnvelope: Decodable {
+        let payload: EventMsgTypeOnly?
+    }
+
+    private struct EventMsgTypeOnly: Decodable {
+        let type: String?
+    }
+
+    private struct RawTokenCountEvent: Decodable {
+        let timestamp: String?
+        let payload: TokenCountPayload?
+    }
+
+    private struct TokenCountPayload: Decodable {
+        let info: RawTokenInfo?
+        let rateLimits: RawRateLimits?
+
+        enum CodingKeys: String, CodingKey {
             case info
             case rateLimits = "rate_limits"
         }
@@ -87,11 +116,19 @@ public actor CodexSource: UsageSource {
             case reasoningOutputTokens = "reasoning_output_tokens"
             case totalTokens = "total_tokens"
         }
+
+        var hasTokenCounts: Bool {
+            inputTokens != nil || outputTokens != nil
+        }
     }
 
     private struct RawRateLimits: Decodable {
         let primary: RawRateLimitWindow?
         let secondary: RawRateLimitWindow?
+
+        var hasAnyPercent: Bool {
+            primary?.usedPercent != nil || secondary?.usedPercent != nil
+        }
     }
 
     private struct RawRateLimitWindow: Decodable {
@@ -121,7 +158,9 @@ public actor CodexSource: UsageSource {
         }
 
         let sevenDayStart = UsageRange.sevenDays.startDate(relativeTo: now, calendar: calendar)
-        let scanCutoff = min(startDate, sevenDayStart)
+        let weeklyWindowStart = now.addingTimeInterval(-7 * 86_400)
+        let dailyCutoff = min(startDate, sevenDayStart)
+        let scanCutoff = min(dailyCutoff, weeklyWindowStart)
         let upperBound = now.addingTimeInterval(60)
 
         let discoveredFiles = discoverJSONLFiles()
@@ -160,7 +199,7 @@ public actor CodexSource: UsageSource {
             totalNonEmptyLines += state.nonEmptyLineCount
             totalParsedRecords += state.records.count
 
-            if let snapshot = state.latestRateLimits, snapshot.timestamp <= upperBound {
+            for snapshot in state.rateLimitSnapshots where snapshot.timestamp <= upperBound {
                 if let current = newestRateLimits {
                     if snapshot.timestamp > current.timestamp {
                         newestRateLimits = snapshot
@@ -173,7 +212,7 @@ public actor CodexSource: UsageSource {
             for record in state.records {
                 guard record.timestamp <= upperBound else { continue }
 
-                if record.timestamp >= scanCutoff {
+                if record.timestamp >= dailyCutoff {
                     let dayKey = calendar.startOfDay(for: record.timestamp)
                     dailyTokens[dayKey, default: .zero] += record.tokens
                 }
@@ -226,7 +265,7 @@ public actor CodexSource: UsageSource {
         let rateLimits = Self.buildRateLimitWindows(from: newestRateLimits, now: now)
 
         let formatWarning: String?
-        if totalMalformed > 0 && totalParsedRecords == 0 && newestRateLimits == nil && totalNonEmptyLines > 0 {
+        if totalMalformed > 0 && totalParsedRecords == 0 && rateLimits.isEmpty && totalNonEmptyLines > 0 {
             formatWarning = "Log format may have changed (\(totalMalformed) unreadable lines)"
         } else {
             formatWarning = nil
@@ -313,7 +352,7 @@ public actor CodexSource: UsageSource {
                 state.currentModel = "codex"
                 state.previousTotalUsage = nil
                 state.records.removeAll()
-                state.latestRateLimits = nil
+                state.rateLimitSnapshots.removeAll()
                 state.malformedLineCount = 0
                 state.nonEmptyLineCount = 0
             },
@@ -321,58 +360,71 @@ public actor CodexSource: UsageSource {
                 guard Self.hasNonWhitespaceBytes(lineData) else { return }
                 state.nonEmptyLineCount += 1
 
-                guard let raw = try? decoder.decode(RawEvent.self, from: lineData) else {
+                guard let envelope = try? decoder.decode(RawEnvelope.self, from: lineData) else {
                     state.malformedLineCount += 1
                     return
                 }
 
-                switch raw.type {
+                switch envelope.type {
                 case "session_meta":
-                    if let id = raw.payload?.id, !id.isEmpty {
+                    guard let event = try? decoder.decode(RawSessionMetaEvent.self, from: lineData) else {
+                        state.malformedLineCount += 1
+                        return
+                    }
+                    if let id = event.payload?.id, !id.isEmpty {
                         state.sessionId = id
                     }
-                    if let cwd = raw.payload?.cwd, let name = Self.projectName(fromCWD: cwd) {
+                    if let cwd = event.payload?.cwd, let name = Self.projectName(fromCWD: cwd) {
                         state.projectName = name
                     }
-                    if let model = raw.payload?.model, !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        state.currentModel = model.trimmingCharacters(in: .whitespacesAndNewlines)
-                    } else if let provider = raw.payload?.modelProvider, !provider.isEmpty, state.currentModel == "codex" {
+                    if let model = event.payload?.model?.trimmingCharacters(in: .whitespacesAndNewlines), !model.isEmpty {
+                        state.currentModel = model
+                    } else if let provider = event.payload?.modelProvider?.trimmingCharacters(in: .whitespacesAndNewlines),
+                              !provider.isEmpty,
+                              state.currentModel == "codex" {
                         state.currentModel = provider
                     }
 
                 case "turn_context":
-                    if let cwd = raw.payload?.cwd, let name = Self.projectName(fromCWD: cwd) {
+                    guard let event = try? decoder.decode(RawTurnContextEvent.self, from: lineData) else {
+                        state.malformedLineCount += 1
+                        return
+                    }
+                    if let cwd = event.payload?.cwd, let name = Self.projectName(fromCWD: cwd) {
                         state.projectName = name
                     }
-                    if let model = raw.payload?.model, !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        state.currentModel = model.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if let model = event.payload?.model?.trimmingCharacters(in: .whitespacesAndNewlines), !model.isEmpty {
+                        state.currentModel = model
                     }
 
                 case "event_msg":
-                    guard raw.payload?.type == "token_count" else { return }
-                    guard let tsString = raw.timestamp,
+                    guard let msgEnv = try? decoder.decode(RawEventMsgEnvelope.self, from: lineData) else {
+                        state.malformedLineCount += 1
+                        return
+                    }
+                    guard msgEnv.payload?.type == "token_count" else { return }
+
+                    guard let tokenEvent = try? decoder.decode(RawTokenCountEvent.self, from: lineData) else {
+                        state.malformedLineCount += 1
+                        return
+                    }
+                    guard let tsString = tokenEvent.timestamp,
                           let timestamp = TimestampParser.parseISO8601(tsString) else {
                         state.malformedLineCount += 1
                         return
                     }
 
-                    if let limits = raw.payload?.rateLimits,
-                       limits.primary != nil || limits.secondary != nil {
-                        let candidate = RateLimitSnapshot(
-                            timestamp: timestamp,
-                            primary: limits.primary,
-                            secondary: limits.secondary
+                    if let limits = tokenEvent.payload?.rateLimits, limits.hasAnyPercent {
+                        state.rateLimitSnapshots.append(
+                            RateLimitSnapshot(
+                                timestamp: timestamp,
+                                primary: limits.primary,
+                                secondary: limits.secondary
+                            )
                         )
-                        if let existing = state.latestRateLimits {
-                            if candidate.timestamp >= existing.timestamp {
-                                state.latestRateLimits = candidate
-                            }
-                        } else {
-                            state.latestRateLimits = candidate
-                        }
                     }
 
-                    if let info = raw.payload?.info,
+                    if let info = tokenEvent.payload?.info,
                        let delta = Self.extractDeltaTokens(info: info, previousTotal: &state.previousTotalUsage),
                        delta.totalTokens > 0 {
                         state.records.append(
@@ -408,7 +460,7 @@ public actor CodexSource: UsageSource {
         info: RawTokenInfo,
         previousTotal: inout RawTokenUsage?
     ) -> TokenBreakdown? {
-        if let currentTotal = info.totalTokenUsage {
+        if let currentTotal = info.totalTokenUsage, currentTotal.hasTokenCounts {
             defer { previousTotal = currentTotal }
 
             if let prev = previousTotal {
@@ -422,7 +474,8 @@ public actor CodexSource: UsageSource {
 
                 // Detect session reset/compaction where cumulative totals decreased.
                 if currInput < prevInput || currOutput < prevOutput {
-                    return breakdown(from: info.lastTokenUsage ?? currentTotal)
+                    let fallback = (info.lastTokenUsage?.hasTokenCounts == true ? info.lastTokenUsage : nil) ?? currentTotal
+                    return breakdown(from: fallback)
                 }
 
                 let deltaTotalInput = currInput - prevInput
@@ -437,9 +490,10 @@ public actor CodexSource: UsageSource {
                     cacheReadTokens: deltaCached
                 )
             } else {
-                return breakdown(from: info.lastTokenUsage ?? currentTotal)
+                let initial = (info.lastTokenUsage?.hasTokenCounts == true ? info.lastTokenUsage : nil) ?? currentTotal
+                return breakdown(from: initial)
             }
-        } else if let last = info.lastTokenUsage {
+        } else if let last = info.lastTokenUsage, last.hasTokenCounts {
             return breakdown(from: last)
         }
         return nil
@@ -486,7 +540,6 @@ public actor CodexSource: UsageSource {
             return Date(timeIntervalSince1970: epoch)
         }
 
-        // If the window has already reset before `now`, report 0% so expired snapshots don't trigger stale alerts.
         if let resetDate = rawResetDate, resetDate <= now {
             return RateLimitWindow(
                 id: id,

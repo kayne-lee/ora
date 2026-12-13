@@ -23,7 +23,8 @@ struct TokamakApp: App {
     init() {
         let store = UsageStore(sources: [
             ClaudeCodeSource(),
-            CodexSource()
+            CodexSource(),
+            GeminiSource()
         ])
         store.start()
         _store = State(initialValue: store)

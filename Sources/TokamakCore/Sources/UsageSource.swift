@@ -10,6 +10,6 @@ public protocol UsageSource: Sendable {
 public extension UsageSource {
     func isInstalled() -> Bool {
         var isDir: ObjCBool = false
-        return FileManager.default.fileExists(atPath: rootDirectory.path, isDirectory: &isDir) && isDir.boolValue
+        return FileManager.default.fileExists(atPath: rootDirectory.path(percentEncoded: false), isDirectory: &isDir) && isDir.boolValue
     }
 }

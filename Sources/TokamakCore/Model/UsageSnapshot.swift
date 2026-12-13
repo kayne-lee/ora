@@ -75,9 +75,15 @@ public enum UsageRange: String, CaseIterable, Codable, Sendable, Identifiable {
         case .today:
             return startOfToday
         case .sevenDays:
-            return calendar.date(byAdding: .day, value: -6, to: startOfToday) ?? startOfToday
+            guard let date = calendar.date(byAdding: .day, value: -6, to: startOfToday) else {
+                return startOfToday
+            }
+            return calendar.startOfDay(for: date)
         case .thirtyDays:
-            return calendar.date(byAdding: .day, value: -29, to: startOfToday) ?? startOfToday
+            guard let date = calendar.date(byAdding: .day, value: -29, to: startOfToday) else {
+                return startOfToday
+            }
+            return calendar.startOfDay(for: date)
         }
     }
 }
@@ -158,7 +164,7 @@ public struct RateLimitWindow: Codable, Sendable, Equatable, Identifiable {
     ) {
         self.id = id
         self.label = label
-        self.usedPercent = min(max(usedPercent, 0.0), 100.0)
+        self.usedPercent = usedPercent.isNaN ? 0.0 : min(max(usedPercent, 0.0), 100.0)
         self.windowMinutes = max(0, windowMinutes)
         self.resetsAt = resetsAt
         self.isEstimated = isEstimated
@@ -246,7 +252,11 @@ public struct AgentUsage: Codable, Sendable, Equatable, Identifiable {
         self.malformedLineCount = max(0, malformedLineCount)
         self.formatWarning = formatWarning
         self.lastUpdated = lastUpdated
-        self.estimatedCostUSD = estimatedCostUSD
+        if let cost = estimatedCostUSD, cost.isFinite {
+            self.estimatedCostUSD = max(0.0, cost)
+        } else {
+            self.estimatedCostUSD = nil
+        }
     }
 
     public var hasActivity: Bool {
@@ -262,6 +272,7 @@ public struct AgentUsage: Codable, Sendable, Equatable, Identifiable {
         return LimitSeverity.from(usedPercent: highest)
     }
 
+    /// Assumes `topModels` is sorted descending by usage.
     public var primaryModelName: String? {
         topModels.first?.model
     }
@@ -305,7 +316,7 @@ public struct UsageSnapshot: Codable, Sendable, Equatable {
 
         for offset in (0..<count).reversed() {
             if let day = calendar.date(byAdding: .day, value: -offset, to: startOfToday) {
-                byDay[day] = .zero
+                byDay[calendar.startOfDay(for: day)] = .zero
             }
         }
 
@@ -327,37 +338,44 @@ public struct UsageSnapshot: Codable, Sendable, Equatable {
 public enum TokenFormatter {
     public static func compact(_ count: Int) -> String {
         let value = max(0, count)
-        switch value {
-        case 0..<1_000:
+        if value < 1_000 {
             return "\(value)"
-        case 1_000..<1_000_000:
-            let scaled = Double(value) / 1_000.0
-            return formatScaled(scaled, suffix: "K")
-        case 1_000_000..<1_000_000_000:
-            let scaled = Double(value) / 1_000_000.0
-            return formatScaled(scaled, suffix: "M")
-        default:
-            let scaled = Double(value) / 1_000_000_000.0
-            return formatScaled(scaled, suffix: "B")
         }
+
+        let units: [(threshold: Double, suffix: String)] = [
+            (1_000.0, "K"),
+            (1_000_000.0, "M"),
+            (1_000_000_000.0, "B"),
+            (1_000_000_000_000.0, "T")
+        ]
+
+        var unitIndex = 0
+        while unitIndex + 1 < units.count && Double(value) >= units[unitIndex + 1].threshold {
+            unitIndex += 1
+        }
+
+        var scaled = Double(value) / units[unitIndex].threshold
+        if scaled >= 999.5 && unitIndex + 1 < units.count {
+            unitIndex += 1
+            scaled = Double(value) / units[unitIndex].threshold
+        }
+
+        return formatScaled(scaled, suffix: units[unitIndex].suffix)
     }
 
     public static func currency(_ usd: Double) -> String {
-        let clamped = max(0.0, usd)
+        let clamped = usd.isFinite ? max(0.0, usd) : 0.0
         return String(format: "~$%.2f", clamped)
     }
 
     private static func formatScaled(_ value: Double, suffix: String) -> String {
-        if value >= 100 {
-            return String(format: "%.0f%@", value, suffix)
-        } else if value >= 10 {
-            let rounded = (value * 10).rounded() / 10
-            if rounded.truncatingRemainder(dividingBy: 1) == 0 {
-                return String(format: "%.0f%@", rounded, suffix)
-            }
-            return String(format: "%.1f%@", rounded, suffix)
-        } else {
-            return String(format: "%.1f%@", value, suffix)
+        if value >= 99.95 {
+            return String(format: "%.0f%@", value.rounded(), suffix)
         }
+        let rounded = (value * 10).rounded() / 10
+        if rounded >= 10 && rounded.truncatingRemainder(dividingBy: 1) == 0 {
+            return String(format: "%.0f%@", rounded, suffix)
+        }
+        return String(format: "%.1f%@", rounded, suffix)
     }
 }

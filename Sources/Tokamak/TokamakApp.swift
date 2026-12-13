@@ -1,10 +1,10 @@
 import AppKit
 import SwiftUI
-import TokamakCore
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.accessory)
+        NSApplication.shared.setActivationPolicy(.accessory)
     }
 }
 
@@ -35,12 +35,12 @@ struct TokamakApp: App {
                 HStack {
                     Spacer()
                     Button("Quit Tokamak") {
-                        NSApp.terminate(nil)
+                        NSApplication.shared.terminate(nil)
                     }
                     .keyboardShortcut("q")
                 }
             }
-            .padding(14)
+            .padding(16)
             .frame(width: 340)
         } label: {
             Image(systemName: "circle.circle")

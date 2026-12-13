@@ -152,6 +152,37 @@ public actor GeminiSource: UsageSource {
         let thoughtsTokenCount: Int?
         let toolUsePromptTokenCount: Int?
         let totalTokenCount: Int?
+
+        private enum CodingKeys: String, CodingKey {
+            case promptTokenCount
+            case candidatesTokenCount
+            case cachedContentTokenCount
+            case thoughtsTokenCount
+            case toolUsePromptTokenCount
+            case totalTokenCount
+            case promptTokenCountSnake = "prompt_token_count"
+            case candidatesTokenCountSnake = "candidates_token_count"
+            case cachedContentTokenCountSnake = "cached_content_token_count"
+            case thoughtsTokenCountSnake = "thoughts_token_count"
+            case toolUsePromptTokenCountSnake = "tool_use_prompt_token_count"
+            case totalTokenCountSnake = "total_token_count"
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            self.promptTokenCount = try c.decodeIfPresent(Int.self, forKey: .promptTokenCount)
+                ?? c.decodeIfPresent(Int.self, forKey: .promptTokenCountSnake)
+            self.candidatesTokenCount = try c.decodeIfPresent(Int.self, forKey: .candidatesTokenCount)
+                ?? c.decodeIfPresent(Int.self, forKey: .candidatesTokenCountSnake)
+            self.cachedContentTokenCount = try c.decodeIfPresent(Int.self, forKey: .cachedContentTokenCount)
+                ?? c.decodeIfPresent(Int.self, forKey: .cachedContentTokenCountSnake)
+            self.thoughtsTokenCount = try c.decodeIfPresent(Int.self, forKey: .thoughtsTokenCount)
+                ?? c.decodeIfPresent(Int.self, forKey: .thoughtsTokenCountSnake)
+            self.toolUsePromptTokenCount = try c.decodeIfPresent(Int.self, forKey: .toolUsePromptTokenCount)
+                ?? c.decodeIfPresent(Int.self, forKey: .toolUsePromptTokenCountSnake)
+            self.totalTokenCount = try c.decodeIfPresent(Int.self, forKey: .totalTokenCount)
+                ?? c.decodeIfPresent(Int.self, forKey: .totalTokenCountSnake)
+        }
     }
 
     private struct SessionContext {
@@ -322,6 +353,8 @@ public actor GeminiSource: UsageSource {
         for case let fileURL as URL in enumerator {
             let ext = fileURL.pathExtension.lowercased()
             guard ext == "json" || ext == "jsonl" else { continue }
+            // Skip Gemini CLI's prompt history log (contains no token usage).
+            guard fileURL.lastPathComponent.lowercased() != "logs.json" else { continue }
             guard let values = try? fileURL.resourceValues(forKeys: Set(keys)),
                   values.isRegularFile == true else {
                 continue
@@ -367,12 +400,16 @@ public actor GeminiSource: UsageSource {
 
         let data: Data
         do {
-            data = try Data(contentsOf: file.url, options: [.mappedIfSafe])
+            // Read a safe in-memory copy rather than mmap (.mappedIfSafe) to avoid SIGBUS
+            // if Gemini CLI truncates/rewrites the session file concurrently.
+            data = try Data(contentsOf: file.url)
         } catch {
             if FileManager.default.fileExists(atPath: file.url.path(percentEncoded: false)) {
                 state.malformedCount = 1
                 state.nonEmptyEntryCount = 1
                 fileCache[file.url] = state
+            } else {
+                fileCache.removeValue(forKey: file.url)
             }
             return
         }
@@ -543,9 +580,14 @@ public actor GeminiSource: UsageSource {
             return
         }
 
+        let explicitSession = firstNonEmpty(message.sessionId, context.sessionId)
         let dedupKey: String
         if let messageID = message.id?.trimmingCharacters(in: .whitespacesAndNewlines), !messageID.isEmpty {
-            dedupKey = "msg:\(messageID)"
+            if let explicitSession {
+                dedupKey = "msg:\(explicitSession):\(messageID)"
+            } else {
+                dedupKey = "msg:\(messageID)"
+            }
         } else {
             dedupKey = "rec:\(context.filePath):\(state.nextSyntheticIndex)"
             state.nextSyntheticIndex += 1

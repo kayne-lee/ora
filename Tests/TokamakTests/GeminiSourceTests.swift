@@ -133,8 +133,8 @@ struct GeminiSourceTests {
         #expect(first.tokens.cacheReadTokens == 700)
         #expect(first.tokens.totalTokens == 2860)
 
-        // Append a second JSONL record using usage_metadata (snake_case)
-        let line2 = #"{"id":"jl-2","sessionId":"jsonl-sess","projectHash":"proj-beta","timestamp":"2026-12-13T11:05:00Z","role":"model","model":"gemini-2.5-flash","usage_metadata":{"promptTokenCount":400,"candidatesTokenCount":100,"cachedContentTokenCount":0,"thoughtsTokenCount":40}}"# + "\n"
+        // Append a second JSONL record using snake_case usage_metadata AND snake_case inner keys
+        let line2 = #"{"id":"jl-2","sessionId":"jsonl-sess","projectHash":"proj-beta","timestamp":"2026-12-13T11:05:00Z","role":"model","model":"gemini-2.5-flash","usage_metadata":{"prompt_token_count":500,"candidates_token_count":100,"cached_content_token_count":100,"thoughts_token_count":40}}"# + "\n"
         let handle = try FileHandle(forWritingTo: jsonlFile)
         try handle.seekToEnd()
         try handle.write(contentsOf: Data(line2.utf8))
@@ -142,10 +142,11 @@ struct GeminiSourceTests {
         try Self.setModificationDate(now.addingTimeInterval(5), for: jsonlFile)
 
         let second = await source.load(since: todayStart, now: now)
+        // line2 adds: nonCachedInput=400, cacheRead=100, output=140 -> total +640 (3500)
         #expect(second.tokens.inputTokens == 2000)
         #expect(second.tokens.outputTokens == 700)
-        #expect(second.tokens.cacheReadTokens == 700)
-        #expect(second.tokens.totalTokens == 3400)
+        #expect(second.tokens.cacheReadTokens == 800)
+        #expect(second.tokens.totalTokens == 3500)
         #expect(second.sessionCount == 2)
         #expect(second.topProjects.map(\.name) == ["proj-alpha", "proj-beta"])
     }

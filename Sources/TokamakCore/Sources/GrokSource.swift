@@ -603,11 +603,13 @@ public actor GrokSource: UsageSource {
             if projectTokens[meta.projectName] == nil {
                 projectTokens[meta.projectName] = .zero
             }
-            if modelTokens[meta.model] == nil {
-                modelTokens[meta.model] = .zero
-            }
-            if modelCounts[meta.model] == nil {
-                modelCounts[meta.model] = 0
+            if meta.model != "unknown" {
+                if modelTokens[meta.model] == nil {
+                    modelTokens[meta.model] = .zero
+                }
+                if modelCounts[meta.model] == nil {
+                    modelCounts[meta.model] = 0
+                }
             }
         }
 
@@ -769,21 +771,22 @@ public actor GrokSource: UsageSource {
                     return
                 }
 
+                let projectName = Self.projectName(fromPath: raw.cwd) ?? fallbackProject
+                let model = Self.normalizedModelName(raw.model ?? raw.message?.model ?? raw.response?.model)
+                let explicitSession = raw.sessionId?.isEmpty == false ? raw.sessionId : nil
+                let sessionId = explicitSession ?? fallbackSession
+
                 let dedupKey: String
                 if let primaryId = raw.id, !primaryId.isEmpty {
-                    dedupKey = "grok:id:\(primaryId)"
+                    dedupKey = explicitSession.map { "grok:id:\($0):\(primaryId)" } ?? "grok:id:\(primaryId)"
                 } else if let requestId = raw.requestId, !requestId.isEmpty {
-                    dedupKey = "grok:req:\(requestId)"
+                    dedupKey = explicitSession.map { "grok:req:\($0):\(requestId)" } ?? "grok:req:\(requestId)"
                 } else if let nestedId = raw.message?.id ?? raw.response?.id, !nestedId.isEmpty {
-                    dedupKey = "grok:msg:\(nestedId)"
+                    dedupKey = explicitSession.map { "grok:msg:\($0):\(nestedId)" } ?? "grok:msg:\(nestedId)"
                 } else {
                     dedupKey = "grok:line:\(filePath):\(state.nextSyntheticIndex)"
                     state.nextSyntheticIndex += 1
                 }
-
-                let projectName = Self.projectName(fromPath: raw.cwd) ?? fallbackProject
-                let model = Self.normalizedModelName(raw.model ?? raw.message?.model ?? raw.response?.model)
-                let sessionId = (raw.sessionId?.isEmpty == false ? raw.sessionId! : fallbackSession)
 
                 let record = ParsedUsageRecord(
                     timestamp: timestamp,
@@ -967,117 +970,78 @@ public actor GrokSource: UsageSource {
     ) -> SQLiteScanResult {
         var result = SQLiteScanResult()
 
-        guard let db = openReadOnlySQLite(at: sqliteURL) else {
-            return result
-        }
-        defer { sqlite3_close(db) }
+        ReadOnlySQLite.withConnection(to: sqliteURL) { db in
+            let targetTables = existingKVTables(in: db)
+            let sqlitePath = sqliteURL.path(percentEncoded: false)
+            var syntheticIndex = 0
 
-        let targetTables = existingKVTables(in: db)
-        let sqlitePath = sqliteURL.path(percentEncoded: false)
-        var syntheticIndex = 0
-
-        for tableName in targetTables {
-            let query = "SELECT key, value FROM \"\(tableName)\""
-            var stmt: OpaquePointer?
-            guard sqlite3_prepare_v2(db, query, -1, &stmt, nil) == SQLITE_OK, let stmt else {
-                continue
-            }
-            defer { sqlite3_finalize(stmt) }
-
-            while sqlite3_step(stmt) == SQLITE_ROW {
-                let rowKey: String
-                if let keyPtr = sqlite3_column_text(stmt, 0) {
-                    rowKey = String(cString: keyPtr)
-                } else {
-                    rowKey = "\(syntheticIndex)"
-                }
-
-                guard let rawBlob = readColumnData(stmt, index: 1), !rawBlob.isEmpty else {
+            for tableName in targetTables {
+                let query = "SELECT key, value FROM \"\(tableName)\""
+                var stmt: OpaquePointer?
+                guard sqlite3_prepare_v2(db, query, -1, &stmt, nil) == SQLITE_OK, let stmt else {
                     continue
                 }
+                defer { sqlite3_finalize(stmt) }
 
-                // Fast byte pre-filter so unrelated KV blobs are never decoded.
-                guard blobMayContainUsage(rawBlob) else {
-                    continue
-                }
-
-                result.inspectedCount += 1
-
-                guard let extracted = try? decoder.decode(SQLiteUsageExtractor.self, from: rawBlob) else {
-                    result.malformedCount += 1
-                    continue
-                }
-
-                for (entryOffset, entry) in extracted.entries.enumerated() {
-                    let tokens = breakdown(from: entry.usage)
-                    guard tokens.totalTokens > 0 else { continue }
-                    guard let timestamp = entry.timestamp ?? fallbackTimestamp else { continue }
-
-                    let dedupKey: String
-                    if let entryId = entry.id, !entryId.isEmpty {
-                        dedupKey = "grok:sqlite:id:\(sessionId):\(entryId)"
+                while sqlite3_step(stmt) == SQLITE_ROW {
+                    let rowKey: String
+                    if let keyPtr = sqlite3_column_text(stmt, 0) {
+                        rowKey = String(cString: keyPtr)
                     } else {
-                        dedupKey = "grok:sqlite:\(sqlitePath):\(tableName):\(rowKey):\(entryOffset)"
-                        syntheticIndex += 1
+                        rowKey = "\(syntheticIndex)"
                     }
 
-                    let model = normalizedModelName(entry.model ?? defaultModel)
-                    let record = ParsedUsageRecord(
-                        timestamp: timestamp,
-                        sessionId: sessionId,
-                        projectName: projectName,
-                        model: model,
-                        tokens: tokens
-                    )
-                    mergeRecordStatic(record, forKey: dedupKey, into: &result.recordsByKey)
+                    guard let rawBlob = readColumnData(stmt, index: 1), !rawBlob.isEmpty else {
+                        continue
+                    }
+
+                    // Ensure blob looks like JSON before decoding so binary blobs containing ASCII keywords
+                    // do not inflate malformedCount.
+                    guard let firstByte = rawBlob.first(where: { $0 != 0x20 && $0 != 0x09 && $0 != 0x0D && $0 != 0x0A }),
+                          firstByte == 0x7B || firstByte == 0x5B else {
+                        continue
+                    }
+
+                    // Fast byte pre-filter so unrelated KV blobs are never decoded.
+                    guard blobMayContainUsage(rawBlob) else {
+                        continue
+                    }
+
+                    result.inspectedCount += 1
+
+                    guard let extracted = try? decoder.decode(SQLiteUsageExtractor.self, from: rawBlob) else {
+                        result.malformedCount += 1
+                        continue
+                    }
+
+                    for (entryOffset, entry) in extracted.entries.enumerated() {
+                        let tokens = breakdown(from: entry.usage)
+                        guard tokens.totalTokens > 0 else { continue }
+                        guard let timestamp = entry.timestamp ?? fallbackTimestamp else { continue }
+
+                        let dedupKey: String
+                        if let entryId = entry.id, !entryId.isEmpty {
+                            dedupKey = "grok:sqlite:id:\(sessionId):\(entryId)"
+                        } else {
+                            dedupKey = "grok:sqlite:\(sqlitePath):\(tableName):\(rowKey):\(entryOffset)"
+                            syntheticIndex += 1
+                        }
+
+                        let model = normalizedModelName(entry.model ?? defaultModel)
+                        let record = ParsedUsageRecord(
+                            timestamp: timestamp,
+                            sessionId: sessionId,
+                            projectName: projectName,
+                            model: model,
+                            tokens: tokens
+                        )
+                        mergeRecordStatic(record, forKey: dedupKey, into: &result.recordsByKey)
+                    }
                 }
             }
         }
 
         return result
-    }
-
-    private static func openReadOnlySQLite(at url: URL) -> OpaquePointer? {
-        let path = url.path(percentEncoded: false)
-        let fm = FileManager.default
-        guard fm.fileExists(atPath: path) else { return nil }
-
-        let walExists = fm.fileExists(atPath: path + "-wal")
-        let encodedPath = escapeSQLiteURIPath(path)
-
-        let attempts: [(String, Int32)]
-        if walExists {
-            attempts = [
-                ("file:\(encodedPath)?mode=ro", SQLITE_OPEN_READONLY | SQLITE_OPEN_URI),
-                ("file:\(encodedPath)?mode=ro&immutable=1", SQLITE_OPEN_READONLY | SQLITE_OPEN_URI),
-                (path, SQLITE_OPEN_READONLY)
-            ]
-        } else {
-            attempts = [
-                ("file:\(encodedPath)?mode=ro&immutable=1", SQLITE_OPEN_READONLY | SQLITE_OPEN_URI),
-                ("file:\(encodedPath)?mode=ro", SQLITE_OPEN_READONLY | SQLITE_OPEN_URI),
-                (path, SQLITE_OPEN_READONLY)
-            ]
-        }
-
-        for (target, flags) in attempts {
-            var db: OpaquePointer?
-            if sqlite3_open_v2(target, &db, flags, nil) == SQLITE_OK, let db {
-                sqlite3_busy_timeout(db, 100)
-                return db
-            }
-            if let db {
-                sqlite3_close(db)
-            }
-        }
-        return nil
-    }
-
-    private static func escapeSQLiteURIPath(_ path: String) -> String {
-        path
-            .replacingOccurrences(of: "%", with: "%25")
-            .replacingOccurrences(of: "?", with: "%3F")
-            .replacingOccurrences(of: "#", with: "%23")
     }
 
     private static func existingKVTables(in db: OpaquePointer) -> [String] {
@@ -1118,6 +1082,10 @@ public actor GrokSource: UsageSource {
         Data("input_tokens".utf8),
         Data("promptTokens".utf8),
         Data("inputTokens".utf8),
+        Data("completion_tokens".utf8),
+        Data("output_tokens".utf8),
+        Data("completionTokens".utf8),
+        Data("outputTokens".utf8),
         Data("token_usage".utf8),
         Data("tokenUsage".utf8),
         Data("\"usage\"".utf8)
@@ -1176,14 +1144,14 @@ public actor GrokSource: UsageSource {
 
         let outputTokens: Int
         if let total = usage.totalTokens, total > 0, reasoning > 0 {
-            let rawInputTotal = max(0, usage.promptTokens ?? usage.inputTokens ?? 0)
-            if total >= rawInputTotal + rawOutput + reasoning {
-                outputTokens = rawOutput + reasoning
+            let accountedInput = nonCachedInput.saturatingAdd(cacheRead).saturatingAdd(cacheCreation)
+            if total >= accountedInput.saturatingAdd(rawOutput).saturatingAdd(reasoning) {
+                outputTokens = rawOutput.saturatingAdd(reasoning)
             } else {
                 outputTokens = max(rawOutput, reasoning)
             }
         } else if topReasoning != nil && nestedReasoning == nil {
-            outputTokens = rawOutput + reasoning
+            outputTokens = rawOutput.saturatingAdd(reasoning)
         } else {
             outputTokens = max(rawOutput, reasoning)
         }

@@ -366,12 +366,14 @@ struct OpenCodeSourceTests {
         let brokenDir = tempDir.appendingPathComponent("broken-opencode", isDirectory: true)
         try FileManager.default.createDirectory(at: brokenDir, withIntermediateDirectories: true)
         let brokenDB = brokenDir.appendingPathComponent("opencode.db")
+        let now = Date()
+        let nowMs = Int64(now.timeIntervalSince1970 * 1000)
         try Self.createOpenCodeDB(
             at: brokenDB,
             sessions: [],
             messages: [
-                MessageRow(id: "bad-1", sessionId: "s1", timeCreated: 1_700_000_000_000, data: "not-json-1"),
-                MessageRow(id: "bad-2", sessionId: "s1", timeCreated: 1_700_000_000_000, data: "not-json-2")
+                MessageRow(id: "bad-1", sessionId: "s1", timeCreated: nowMs, data: "not-json-1"),
+                MessageRow(id: "bad-2", sessionId: "s1", timeCreated: nowMs, data: "not-json-2")
             ]
         )
 
@@ -380,10 +382,82 @@ struct OpenCodeSourceTests {
             fallbackDatabaseURL: nil,
             calendar: Self.utcCalendar()
         )
-        let brokenUsage = await brokenSource.load(since: Date().addingTimeInterval(-3600), now: Date())
+        let brokenUsage = await brokenSource.load(since: now.addingTimeInterval(-3600), now: now)
         #expect(brokenUsage.isInstalled == true)
         #expect(brokenUsage.tokens == .zero)
         #expect(brokenUsage.malformedLineCount == 2)
         #expect(brokenUsage.formatWarning != nil)
+    }
+
+    @Test("Safely handles huge floats, non-finite costs, WAL in chmod 555 dir with special path characters, and Today -> 30d -> Today isolation")
+    func walReadOnlyHugeFloatNonFiniteCostAndRangeIsolation() async throws {
+        let tempDir = try Self.makeTempDir()
+        let specialDir = tempDir.appendingPathComponent("Application Support #1?%20", isDirectory: true)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: specialDir.path(percentEncoded: false))
+            try? FileManager.default.removeItem(at: tempDir)
+        }
+        try FileManager.default.createDirectory(at: specialDir, withIntermediateDirectories: true)
+
+        let cal = Self.utcCalendar()
+        let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 13, hour: 15, minute: 0))!
+        let oldDate = cal.date(from: DateComponents(year: 2026, month: 11, day: 25, hour: 10, minute: 0))!
+        let nowMs = Int64(now.addingTimeInterval(-600).timeIntervalSince1970 * 1000)
+        let oldMs = Int64(oldDate.timeIntervalSince1970 * 1000)
+
+        let dbURL = specialDir.appendingPathComponent("opencode.db")
+        var db: OpaquePointer?
+        #expect(sqlite3_open(dbURL.path(percentEncoded: false), &db) == SQLITE_OK)
+        let conn = try #require(db)
+        #expect(sqlite3_exec(conn, "PRAGMA journal_mode=WAL;", nil, nil, nil) == SQLITE_OK)
+        #expect(sqlite3_exec(conn, "CREATE TABLE session (id TEXT PRIMARY KEY, directory TEXT, title TEXT);", nil, nil, nil) == SQLITE_OK)
+        #expect(sqlite3_exec(conn, "CREATE TABLE message (id TEXT PRIMARY KEY, session_id TEXT, time_created INTEGER, data TEXT);", nil, nil, nil) == SQLITE_OK)
+
+        let statements = [
+            "INSERT INTO session VALUES ('s1', '/Users/dev/tokamak', 'Main');",
+            // Valid row in WAL
+            #"INSERT INTO message VALUES ('m-ok', 's1', \#(nowMs), '{"role":"assistant","modelID":"claude-sonnet-4-5","cost":0.12,"time":{"created":\#(nowMs)},"tokens":{"input":300,"output":100,"reasoning":0,"cache":{"read":50,"write":0}}}');"#,
+            // Huge finite float 1e30 (must not trap!) + non-finite "Infinity" cost (must not bypass 0-token guard!)
+            #"INSERT INTO message VALUES ('m-inf', 's1', \#(nowMs), '{"role":"assistant","modelID":"ghost-model","cost":"Infinity","time":{"created":\#(nowMs)},"tokens":{"input":1e30,"output":0,"reasoning":0,"cache":{"read":0,"write":0}}}');"#,
+            // Negative & NaN cost with real tokens -> cost ignored, tokens still counted
+            #"INSERT INTO message VALUES ('m-nan', 's1', \#(nowMs), '{"role":"assistant","modelID":"claude-sonnet-4-5","cost":"NaN","time":{"created":\#(nowMs)},"tokens":{"input":100,"output":50,"reasoning":0,"cache":{"read":0,"write":0}}}');"#,
+            // Old malformed row (20 days ago) — must NOT leak into Today malformedLineCount!
+            #"INSERT INTO message VALUES ('m-old-bad', 's1', \#(oldMs), 'corrupt-old-json');"#
+        ]
+        for sql in statements {
+            #expect(sqlite3_exec(conn, sql, nil, nil, nil) == SQLITE_OK)
+        }
+
+        let walPath = dbURL.path(percentEncoded: false) + "-wal"
+        let walData = try Data(contentsOf: URL(fileURLWithPath: walPath))
+        let dbSnapshot = try Data(contentsOf: dbURL)
+        sqlite3_close_v2(conn)
+        try dbSnapshot.write(to: dbURL)
+        try walData.write(to: URL(fileURLWithPath: walPath))
+        try? FileManager.default.removeItem(atPath: dbURL.path(percentEncoded: false) + "-shm")
+
+        // Lock directory strictly read-only (chmod 555)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: specialDir.path(percentEncoded: false))
+
+        let source = OpenCodeSource(rootDirectory: specialDir, fallbackDatabaseURL: nil, calendar: cal)
+
+        let today = await source.load(since: UsageRange.today.startDate(relativeTo: now, calendar: cal), now: now)
+        // m-ok (450) + m-nan (150) = 600; m-inf dropped cleanly without trapping or inflating models!
+        #expect(today.tokens.totalTokens == 600)
+        #expect(today.malformedLineCount == 0)
+        #expect(today.formatWarning == nil)
+        #expect(!today.topModels.map(\.model).contains("ghost-model"))
+        #expect(abs((today.estimatedCostUSD ?? 0) - 0.12) < 0.0001)
+        // Strictly read-only: NO -shm created in chmod 555 directory!
+        #expect(!FileManager.default.fileExists(atPath: dbURL.path(percentEncoded: false) + "-shm"))
+
+        // Expanding to 30d includes the 20-day-old malformed row
+        let thirtyDays = await source.load(since: UsageRange.thirtyDays.startDate(relativeTo: now, calendar: cal), now: now)
+        #expect(thirtyDays.malformedLineCount == 1)
+
+        // Shrinking back to Today isolates out-of-window malformed row
+        let todayAfterShrink = await source.load(since: UsageRange.today.startDate(relativeTo: now, calendar: cal), now: now)
+        #expect(todayAfterShrink.malformedLineCount == 0)
+        #expect(todayAfterShrink.tokens.totalTokens == 600)
     }
 }

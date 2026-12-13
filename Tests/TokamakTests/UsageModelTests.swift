@@ -28,6 +28,13 @@ struct UsageModelTests {
         #expect(combined.cacheReadTokens == 105)
     }
 
+    @Test("TokenBreakdown saturates instead of trapping on huge token counts")
+    func tokenBreakdownSaturates() {
+        let huge = TokenBreakdown(inputTokens: .max, outputTokens: .max, cacheCreationTokens: 1, cacheReadTokens: 1)
+        #expect(huge.totalTokens == .max)
+        #expect((huge + huge).inputTokens == .max)
+    }
+
     @Test("LimitSeverity thresholds match 80% warning and 95% critical")
     func limitSeverityThresholds() {
         #expect(LimitSeverity.from(usedPercent: 0) == .normal)

@@ -177,7 +177,8 @@ struct GrokSourceTests {
         let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 13, hour: 18, minute: 0))!
         let todayStart = UsageRange.today.startDate(relativeTo: now, calendar: cal)
         let todayMs = Int64(cal.date(from: DateComponents(year: 2026, month: 12, day: 13, hour: 14, minute: 0))!.timeIntervalSince1970 * 1000)
-        let oldMs = Int64(cal.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 10, minute: 0))!.timeIntervalSince1970 * 1000)
+        let oldDate = cal.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 10, minute: 0))!
+        let oldMs = Int64(oldDate.timeIntervalSince1970 * 1000)
 
         let agentHostSessions = tempDir.appendingPathComponent("agent-host/sessions", isDirectory: true)
 
@@ -198,6 +199,7 @@ struct GrokSourceTests {
             rows: [
                 ("turn:1", #"{"id":"kv-1","model":"grok-3","content":"ignored prompt text","usage":{"prompt_tokens":900,"completion_tokens":150,"cached_tokens":300}}"#),
                 ("turn:2", #"{"response":{"id":"kv-2","usage":{"input_tokens":500,"output_tokens":100,"cache_read_input_tokens":200}}}"#),
+                ("turn:3", #"{"id":"kv-3","completion_tokens":40}"#),
                 ("unrelated:state", #"{"theme":"dark","sidebarOpen":true}"#)
             ]
         )
@@ -229,7 +231,6 @@ struct GrokSourceTests {
         """
         let metaCURL = sessionC.appendingPathComponent("meta.json")
         try Data(metaC.utf8).write(to: metaCURL)
-        let oldDate = cal.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 10, minute: 0))!
         try Self.setModificationDate(oldDate, for: metaCURL)
         try Self.setModificationDate(oldDate, for: sessionC)
 
@@ -243,10 +244,11 @@ struct GrokSourceTests {
 
         // kv-1: input=600, cacheRead=300, output=150 (total=1050)
         // kv-2: input=500, cacheRead=200, output=100 (total=800)
+        // kv-3: completion-only, output=40
         #expect(usage.tokens.inputTokens == 1100)
-        #expect(usage.tokens.outputTokens == 250)
+        #expect(usage.tokens.outputTokens == 290)
         #expect(usage.tokens.cacheReadTokens == 500)
-        #expect(usage.tokens.totalTokens == 1850)
+        #expect(usage.tokens.totalTokens == 1890)
 
         // Both Session A and metadata-only Session B count!
         #expect(usage.sessionCount == 2)
@@ -292,5 +294,75 @@ struct GrokSourceTests {
         #expect(brokenUsage.tokens == .zero)
         #expect(brokenUsage.malformedLineCount == 2)
         #expect(brokenUsage.formatWarning != nil)
+    }
+
+    @Test("Reads WAL-mode agent-host SQLite from chmod 555 read-only directory with special path characters without creating -shm, and isolates Today -> 30d -> Today")
+    func walReadOnlySpecialPathAndRangeIsolation() async throws {
+        let tempDir = try Self.makeTempDir()
+        // Ensure permissions are restored before cleanup
+        let specialDir = tempDir.appendingPathComponent("agent-host/sessions/sess #1?%20 dir", isDirectory: true)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: specialDir.path(percentEncoded: false))
+            try? FileManager.default.removeItem(at: tempDir)
+        }
+        try FileManager.default.createDirectory(at: specialDir, withIntermediateDirectories: true)
+
+        let cal = Self.utcCalendar()
+        let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 13, hour: 15, minute: 0))!
+        let oldDate = cal.date(from: DateComponents(year: 2026, month: 11, day: 25, hour: 10, minute: 0))!
+        let createdMs = Int64(now.addingTimeInterval(-600).timeIntervalSince1970 * 1000)
+
+        let metaURL = specialDir.appendingPathComponent("meta.json")
+        try Data(#"{"sessionId":"wal-sess","createdAtMs":\#(createdMs),"workspacePaths":["/Users/dev/tokamak"]}"#.utf8).write(to: metaURL)
+        try Self.setModificationDate(now, for: metaURL)
+
+        let dbURL = specialDir.appendingPathComponent("session.sqlite")
+        // Create WAL-mode SQLite DB with an uncheckpointed WAL row and remove -shm
+        var db: OpaquePointer?
+        #expect(sqlite3_open(dbURL.path(percentEncoded: false), &db) == SQLITE_OK)
+        let conn = try #require(db)
+        #expect(sqlite3_exec(conn, "PRAGMA journal_mode=WAL;", nil, nil, nil) == SQLITE_OK)
+        #expect(sqlite3_exec(conn, "CREATE TABLE cursorDiskKV (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB);", nil, nil, nil) == SQLITE_OK)
+        let blob = #"{"id":"wal-1","timestamp":"2026-12-13T14:50:00Z","model":"grok-4.7","usage":{"prompt_tokens":500,"completion_tokens":120,"cached_tokens":100}}"#
+        let insertSQL = "INSERT INTO cursorDiskKV (key, value) VALUES ('agentKv:blob:wal1', '\(blob)');"
+        #expect(sqlite3_exec(conn, insertSQL, nil, nil, nil) == SQLITE_OK)
+        // Disable auto-checkpoint on close by keeping WAL file populated via copy before closing, or checkpoint=PASSIVE off
+        let walPath = dbURL.path(percentEncoded: false) + "-wal"
+        let walData = try Data(contentsOf: URL(fileURLWithPath: walPath))
+        let dbSnapshot = try Data(contentsOf: dbURL)
+        sqlite3_close_v2(conn)
+        // Write back the exact uncheckpointed db + wal WITHOUT any -shm file
+        try dbSnapshot.write(to: dbURL)
+        try walData.write(to: URL(fileURLWithPath: walPath))
+        try? FileManager.default.removeItem(atPath: dbURL.path(percentEncoded: false) + "-shm")
+        try Self.setModificationDate(now, for: dbURL)
+        try Self.setModificationDate(now, for: URL(fileURLWithPath: walPath))
+
+        // Lock directory strictly read-only (chmod 555)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: specialDir.path(percentEncoded: false))
+
+        // Also add an old 20-day JSONL file with malformed line to verify Today -> 30d -> Today isolation
+        let sessionsDir = tempDir.appendingPathComponent("sessions/proj", isDirectory: true)
+        try FileManager.default.createDirectory(at: sessionsDir, withIntermediateDirectories: true)
+        let oldJSONL = sessionsDir.appendingPathComponent("old.jsonl")
+        try Data("old-malformed-line\n".utf8).write(to: oldJSONL)
+        try Self.setModificationDate(oldDate, for: oldJSONL)
+
+        let source = GrokSource(rootDirectory: tempDir, calendar: cal)
+        let todayUsage = await source.load(since: UsageRange.today.startDate(relativeTo: now, calendar: cal), now: now)
+        #expect(todayUsage.tokens.totalTokens == 620)
+        #expect(todayUsage.tokens.inputTokens == 400)
+        #expect(todayUsage.tokens.cacheReadTokens == 100)
+        #expect(todayUsage.tokens.outputTokens == 120)
+        #expect(todayUsage.malformedLineCount == 0)
+        // Strictly read-only: NO -shm created in the chmod 555 source directory!
+        #expect(!FileManager.default.fileExists(atPath: dbURL.path(percentEncoded: false) + "-shm"))
+
+        let thirtyDayUsage = await source.load(since: UsageRange.thirtyDays.startDate(relativeTo: now, calendar: cal), now: now)
+        #expect(thirtyDayUsage.malformedLineCount == 1)
+
+        let todayAfterShrink = await source.load(since: UsageRange.today.startDate(relativeTo: now, calendar: cal), now: now)
+        #expect(todayAfterShrink.malformedLineCount == 0)
+        #expect(todayAfterShrink.tokens.totalTokens == 620)
     }
 }

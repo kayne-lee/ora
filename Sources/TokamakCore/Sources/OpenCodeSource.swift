@@ -28,8 +28,10 @@ public actor OpenCodeSource: UsageSource {
         let signature: SQLiteFileSignature
         let hasMessageTable: Bool
         let recordsByKey: [String: ParsedUsageRecord]
-        let malformedCount: Int
-        let inspectedCount: Int
+        /// Timestamps (nil if unparseable) of malformed rows so `load(since:now:)` can isolate them by active window.
+        let malformedRowTimestamps: [Date?]
+        /// Timestamps (nil if unparseable) of all inspected rows for active-window `formatWarning` evaluation.
+        let inspectedRowTimestamps: [Date?]
     }
 
     private struct CachedLegacyMessageFile {
@@ -180,6 +182,7 @@ public actor OpenCodeSource: UsageSource {
         var totalMalformed = 0
         var totalInspected = 0
         var usedSQLitePrimary = false
+        var hasValidRecordsInWindow = false
 
         // 1. Primary source: OpenCode v1.2+ SQLite database (strictly read-only)
         if let dbURL = resolveDatabaseURL() {
@@ -187,8 +190,16 @@ public actor OpenCodeSource: UsageSource {
             if state.hasMessageTable {
                 usedSQLitePrimary = true
                 deduplicated = state.recordsByKey
-                totalMalformed = state.malformedCount
-                totalInspected = state.inspectedCount
+                totalMalformed = state.malformedRowTimestamps.reduce(into: 0) { count, ts in
+                    if ts == nil || (ts! >= scanCutoff && ts! <= upperBound) {
+                        count += 1
+                    }
+                }
+                totalInspected = state.inspectedRowTimestamps.reduce(into: 0) { count, ts in
+                    if ts == nil || (ts! >= scanCutoff && ts! <= upperBound) {
+                        count += 1
+                    }
+                }
             }
         } else {
             sqliteCache = nil
@@ -217,6 +228,7 @@ public actor OpenCodeSource: UsageSource {
             guard record.timestamp <= upperBound else { continue }
 
             if record.timestamp >= scanCutoff {
+                hasValidRecordsInWindow = true
                 let dayKey = calendar.startOfDay(for: record.timestamp)
                 dailyTokens[dayKey, default: .zero] += record.tokens
             }
@@ -270,7 +282,7 @@ public actor OpenCodeSource: UsageSource {
             .sorted { $0.date < $1.date }
 
         let formatWarning: String?
-        if totalMalformed > 0 && deduplicated.isEmpty && totalInspected > 0 {
+        if totalMalformed > 0 && !hasValidRecordsInWindow && totalInspected > 0 {
             formatWarning = "Log format may have changed (\(totalMalformed) unreadable records)"
         } else {
             formatWarning = nil
@@ -331,188 +343,177 @@ public actor OpenCodeSource: UsageSource {
     }
 
     private static func readOpenCodeDatabase(at dbURL: URL, signature: SQLiteFileSignature) -> CachedSQLiteState {
-        guard let db = openReadOnlySQLite(at: dbURL) else {
-            return CachedSQLiteState(
-                signature: signature,
-                hasMessageTable: false,
-                recordsByKey: [:],
-                malformedCount: 0,
-                inspectedCount: 0
-            )
-        }
-        defer { sqlite3_close(db) }
+        let emptyState = CachedSQLiteState(
+            signature: signature,
+            hasMessageTable: false,
+            recordsByKey: [:],
+            malformedRowTimestamps: [],
+            inspectedRowTimestamps: []
+        )
 
-        let tables = existingTables(in: db, matching: ["message", "session_message", "session"])
-        let messageTable: String?
-        if tables.contains("message") {
-            messageTable = "message"
-        } else if tables.contains("session_message") {
-            messageTable = "session_message"
-        } else {
-            messageTable = nil
-        }
+        return ReadOnlySQLite.withConnection(to: dbURL) { db in
+            let tables = existingTables(in: db, matching: ["message", "session_message", "session"])
+            let messageTable: String?
+            if tables.contains("message") {
+                messageTable = "message"
+            } else if tables.contains("session_message") {
+                messageTable = "session_message"
+            } else {
+                messageTable = nil
+            }
 
-        guard let messageTable else {
-            return CachedSQLiteState(
-                signature: signature,
-                hasMessageTable: false,
-                recordsByKey: [:],
-                malformedCount: 0,
-                inspectedCount: 0
-            )
-        }
+            guard let messageTable else {
+                return emptyState
+            }
 
-        let messageColumns = tableColumns(in: db, table: messageTable)
-        guard messageColumns.contains("data") else {
-            return CachedSQLiteState(
-                signature: signature,
-                hasMessageTable: false,
-                recordsByKey: [:],
-                malformedCount: 0,
-                inspectedCount: 0
-            )
-        }
+            let messageColumns = tableColumns(in: db, table: messageTable)
+            guard messageColumns.contains("data") else {
+                return emptyState
+            }
 
-        var sessionProjects: [String: String] = [:]
-        if tables.contains("session") {
-            sessionProjects = loadSessionProjects(from: db)
-        }
+            var sessionProjects: [String: String] = [:]
+            if tables.contains("session") {
+                sessionProjects = loadSessionProjects(from: db)
+            }
 
-        let idExpr = messageColumns.contains("id") ? "id" : "NULL"
-        let sessionIdExpr = messageColumns.contains("session_id") ? "session_id" : "NULL"
-        let timeCreatedExpr = messageColumns.contains("time_created") ? "time_created" : "NULL"
+            let idExpr = messageColumns.contains("id") ? "id" : "NULL"
+            let sessionIdExpr = messageColumns.contains("session_id") ? "session_id" : "NULL"
+            let timeCreatedExpr = messageColumns.contains("time_created") ? "time_created" : "NULL"
 
-        // Strictly extracts ONLY metadata & token fields — never reads message text/content (PRD §7 Privacy).
-        // Guards all json_extract calls behind json_valid(data) = 1 so a malformed JSON row never aborts the query.
-        let sql = """
-        SELECT
-            \(idExpr),
-            \(sessionIdExpr),
-            \(timeCreatedExpr),
-            CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.role') ELSE NULL END,
-            CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.modelID') ELSE NULL END,
-            CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.providerID') ELSE NULL END,
-            CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.cost') ELSE NULL END,
-            CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.time.created') ELSE NULL END,
-            CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.tokens.input') ELSE NULL END,
-            CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.tokens.output') ELSE NULL END,
-            CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.tokens.reasoning') ELSE NULL END,
-            CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.tokens.cache.read') ELSE NULL END,
-            CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.tokens.cache.write') ELSE NULL END,
-            CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.id') ELSE NULL END,
-            CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.sessionID') ELSE NULL END,
-            CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.path.cwd') ELSE NULL END,
-            CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.path.root') ELSE NULL END,
-            json_valid(data)
-        FROM "\(messageTable)"
-        WHERE CASE
-            WHEN json_valid(data) = 1 THEN json_extract(data, '$.role') = 'assistant'
-            ELSE 1
-        END
-        """
+            // Strictly extracts ONLY metadata & token fields — never reads message text/content (PRD §7 Privacy).
+            // Guards all json_extract calls behind json_valid(data) = 1 so a malformed JSON row never aborts the query.
+            let sql = """
+            SELECT
+                \(idExpr),
+                \(sessionIdExpr),
+                \(timeCreatedExpr),
+                CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.role') ELSE NULL END,
+                CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.modelID') ELSE NULL END,
+                CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.providerID') ELSE NULL END,
+                CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.cost') ELSE NULL END,
+                CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.time.created') ELSE NULL END,
+                CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.tokens.input') ELSE NULL END,
+                CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.tokens.output') ELSE NULL END,
+                CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.tokens.reasoning') ELSE NULL END,
+                CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.tokens.cache.read') ELSE NULL END,
+                CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.tokens.cache.write') ELSE NULL END,
+                CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.id') ELSE NULL END,
+                CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.sessionID') ELSE NULL END,
+                CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.path.cwd') ELSE NULL END,
+                CASE WHEN json_valid(data) = 1 THEN json_extract(data, '$.path.root') ELSE NULL END,
+                json_valid(data)
+            FROM "\(messageTable)"
+            WHERE CASE
+                WHEN json_valid(data) = 1 THEN json_extract(data, '$.role') = 'assistant'
+                ELSE 1
+            END
+            """
 
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
+            var stmt: OpaquePointer?
+            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
+                return CachedSQLiteState(
+                    signature: signature,
+                    hasMessageTable: true,
+                    recordsByKey: [:],
+                    malformedRowTimestamps: [],
+                    inspectedRowTimestamps: []
+                )
+            }
+            defer { sqlite3_finalize(stmt) }
+
+            var recordsByKey: [String: ParsedUsageRecord] = [:]
+            var malformedRowTimestamps: [Date?] = []
+            var inspectedRowTimestamps: [Date?] = []
+            var syntheticIndex = 0
+
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                let colCreatedDate = columnDouble(stmt, index: 2).flatMap(dateFromEpoch)
+                let isValidJSON = columnInt(stmt, index: 17) == 1
+                guard isValidJSON else {
+                    inspectedRowTimestamps.append(colCreatedDate)
+                    malformedRowTimestamps.append(colCreatedDate)
+                    continue
+                }
+
+                let role = columnString(stmt, index: 3)
+                guard role == "assistant" else {
+                    continue
+                }
+
+                let jsonCreatedDate = columnDouble(stmt, index: 7).flatMap(dateFromEpoch)
+                let timestamp = jsonCreatedDate ?? colCreatedDate
+                inspectedRowTimestamps.append(timestamp)
+
+                guard let timestamp else {
+                    malformedRowTimestamps.append(nil)
+                    continue
+                }
+
+                let colId = columnString(stmt, index: 0)
+                let jsonId = columnString(stmt, index: 13)
+                let messageId = nonEmpty(colId) ?? nonEmpty(jsonId)
+
+                let colSessionId = columnString(stmt, index: 1)
+                let jsonSessionId = columnString(stmt, index: 14)
+                let sessionId = nonEmpty(colSessionId) ?? nonEmpty(jsonSessionId) ?? "default"
+
+                let input = max(0, columnInt(stmt, index: 8) ?? 0)
+                let output = max(0, columnInt(stmt, index: 9) ?? 0)
+                let reasoning = max(0, columnInt(stmt, index: 10) ?? 0)
+                let cacheRead = max(0, columnInt(stmt, index: 11) ?? 0)
+                let cacheWrite = max(0, columnInt(stmt, index: 12) ?? 0)
+
+                let tokens = TokenBreakdown(
+                    inputTokens: input,
+                    outputTokens: output.saturatingAdd(reasoning),
+                    cacheCreationTokens: cacheWrite,
+                    cacheReadTokens: cacheRead
+                )
+                let rawCost = columnDouble(stmt, index: 6)
+                let sanitizedCost = rawCost.flatMap { $0.isFinite ? max(0.0, $0) : nil }
+
+                guard tokens.totalTokens > 0 || (sanitizedCost ?? 0) > 0 else {
+                    continue
+                }
+
+                let modelId = nonEmpty(columnString(stmt, index: 4))
+                let providerId = nonEmpty(columnString(stmt, index: 5))
+                let model = modelId ?? providerId ?? "unknown"
+
+                let pathCwd = columnString(stmt, index: 15)
+                let pathRoot = columnString(stmt, index: 16)
+                let projectName = sessionProjects[sessionId]
+                    ?? projectName(fromPath: pathCwd)
+                    ?? projectName(fromPath: pathRoot)
+                    ?? "default"
+
+                let dedupKey: String
+                if let messageId {
+                    dedupKey = "opencode:msg:\(messageId)"
+                } else {
+                    dedupKey = "opencode:row:\(syntheticIndex)"
+                    syntheticIndex += 1
+                }
+
+                let record = ParsedUsageRecord(
+                    timestamp: timestamp,
+                    sessionId: sessionId,
+                    projectName: projectName,
+                    model: model,
+                    tokens: tokens,
+                    costUSD: sanitizedCost
+                )
+                mergeRecord(record, forKey: dedupKey, into: &recordsByKey)
+            }
+
             return CachedSQLiteState(
                 signature: signature,
                 hasMessageTable: true,
-                recordsByKey: [:],
-                malformedCount: 0,
-                inspectedCount: 0
+                recordsByKey: recordsByKey,
+                malformedRowTimestamps: malformedRowTimestamps,
+                inspectedRowTimestamps: inspectedRowTimestamps
             )
-        }
-        defer { sqlite3_finalize(stmt) }
-
-        var recordsByKey: [String: ParsedUsageRecord] = [:]
-        var malformedCount = 0
-        var inspectedCount = 0
-        var syntheticIndex = 0
-
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            inspectedCount += 1
-
-            let isValidJSON = columnInt(stmt, index: 17) == 1
-            guard isValidJSON else {
-                malformedCount += 1
-                continue
-            }
-
-            let role = columnString(stmt, index: 3)
-            guard role == "assistant" else {
-                continue
-            }
-
-            let colId = columnString(stmt, index: 0)
-            let jsonId = columnString(stmt, index: 13)
-            let messageId = nonEmpty(colId) ?? nonEmpty(jsonId)
-
-            let colSessionId = columnString(stmt, index: 1)
-            let jsonSessionId = columnString(stmt, index: 14)
-            let sessionId = nonEmpty(colSessionId) ?? nonEmpty(jsonSessionId) ?? "default"
-
-            let jsonCreated = columnDouble(stmt, index: 7)
-            let colCreated = columnDouble(stmt, index: 2)
-            let timestamp = jsonCreated.flatMap(dateFromEpoch) ?? colCreated.flatMap(dateFromEpoch)
-            guard let timestamp else {
-                malformedCount += 1
-                continue
-            }
-
-            let input = max(0, columnInt(stmt, index: 8) ?? 0)
-            let output = max(0, columnInt(stmt, index: 9) ?? 0)
-            let reasoning = max(0, columnInt(stmt, index: 10) ?? 0)
-            let cacheRead = max(0, columnInt(stmt, index: 11) ?? 0)
-            let cacheWrite = max(0, columnInt(stmt, index: 12) ?? 0)
-
-            let tokens = TokenBreakdown(
-                inputTokens: input,
-                outputTokens: output + reasoning,
-                cacheCreationTokens: cacheWrite,
-                cacheReadTokens: cacheRead
-            )
-            let cost = columnDouble(stmt, index: 6)
-
-            guard tokens.totalTokens > 0 || (cost ?? 0) > 0 else {
-                continue
-            }
-
-            let modelId = nonEmpty(columnString(stmt, index: 4))
-            let providerId = nonEmpty(columnString(stmt, index: 5))
-            let model = modelId ?? providerId ?? "unknown"
-
-            let pathCwd = columnString(stmt, index: 15)
-            let pathRoot = columnString(stmt, index: 16)
-            let projectName = sessionProjects[sessionId]
-                ?? projectName(fromPath: pathCwd)
-                ?? projectName(fromPath: pathRoot)
-                ?? "default"
-
-            let dedupKey: String
-            if let messageId {
-                dedupKey = "opencode:msg:\(messageId)"
-            } else {
-                dedupKey = "opencode:row:\(syntheticIndex)"
-                syntheticIndex += 1
-            }
-
-            let record = ParsedUsageRecord(
-                timestamp: timestamp,
-                sessionId: sessionId,
-                projectName: projectName,
-                model: model,
-                tokens: tokens,
-                costUSD: cost.flatMap { $0.isFinite ? max(0.0, $0) : nil }
-            )
-            mergeRecord(record, forKey: dedupKey, into: &recordsByKey)
-        }
-
-        return CachedSQLiteState(
-            signature: signature,
-            hasMessageTable: true,
-            recordsByKey: recordsByKey,
-            malformedCount: malformedCount,
-            inspectedCount: inspectedCount
-        )
+        } ?? emptyState
     }
 
     private static func loadSessionProjects(from db: OpaquePointer) -> [String: String] {
@@ -708,6 +709,18 @@ public actor OpenCodeSource: UsageSource {
         }
 
         guard let data = try? Data(contentsOf: file.url) else {
+            if !FileManager.default.fileExists(atPath: file.url.path(percentEncoded: false)) {
+                legacyMessageCache.removeValue(forKey: file.url)
+                return CachedLegacyMessageFile(
+                    fileIdentifier: file.fileIdentifier,
+                    modificationDate: file.modificationDate,
+                    fileSize: file.fileSize,
+                    recordKey: nil,
+                    record: nil,
+                    isMalformed: false,
+                    wasInspected: false
+                )
+            }
             let entry = CachedLegacyMessageFile(
                 fileIdentifier: file.fileIdentifier,
                 modificationDate: file.modificationDate,
@@ -772,7 +785,7 @@ public actor OpenCodeSource: UsageSource {
 
         let tokens = TokenBreakdown(
             inputTokens: input,
-            outputTokens: output + reasoning,
+            outputTokens: output.saturatingAdd(reasoning),
             cacheCreationTokens: cacheWrite,
             cacheReadTokens: cacheRead
         )
@@ -827,49 +840,6 @@ public actor OpenCodeSource: UsageSource {
 
     // MARK: - SQLite Helpers
 
-    private static func openReadOnlySQLite(at url: URL) -> OpaquePointer? {
-        let path = url.path(percentEncoded: false)
-        let fm = FileManager.default
-        guard fm.fileExists(atPath: path) else { return nil }
-
-        let walExists = fm.fileExists(atPath: path + "-wal")
-        let encodedPath = escapeSQLiteURIPath(path)
-
-        let attempts: [(String, Int32)]
-        if walExists {
-            attempts = [
-                ("file:\(encodedPath)?mode=ro", SQLITE_OPEN_READONLY | SQLITE_OPEN_URI),
-                ("file:\(encodedPath)?mode=ro&immutable=1", SQLITE_OPEN_READONLY | SQLITE_OPEN_URI),
-                (path, SQLITE_OPEN_READONLY)
-            ]
-        } else {
-            attempts = [
-                ("file:\(encodedPath)?mode=ro&immutable=1", SQLITE_OPEN_READONLY | SQLITE_OPEN_URI),
-                ("file:\(encodedPath)?mode=ro", SQLITE_OPEN_READONLY | SQLITE_OPEN_URI),
-                (path, SQLITE_OPEN_READONLY)
-            ]
-        }
-
-        for (target, flags) in attempts {
-            var db: OpaquePointer?
-            if sqlite3_open_v2(target, &db, flags, nil) == SQLITE_OK, let db {
-                sqlite3_busy_timeout(db, 100)
-                return db
-            }
-            if let db {
-                sqlite3_close(db)
-            }
-        }
-        return nil
-    }
-
-    private static func escapeSQLiteURIPath(_ path: String) -> String {
-        path
-            .replacingOccurrences(of: "%", with: "%25")
-            .replacingOccurrences(of: "?", with: "%3F")
-            .replacingOccurrences(of: "#", with: "%23")
-    }
-
     private static func existingTables(in db: OpaquePointer, matching names: [String]) -> Set<String> {
         let quoted = names.map { "'\($0)'" }.joined(separator: ", ")
         let sql = "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (\(quoted))"
@@ -919,7 +889,10 @@ public actor OpenCodeSource: UsageSource {
             return Int(sqlite3_column_int64(stmt, index))
         case SQLITE_FLOAT:
             let val = sqlite3_column_double(stmt, index)
-            return val.isFinite ? Int(val) : nil
+            guard val.isFinite else { return nil }
+            let truncated = val.rounded(.towardZero)
+            guard truncated >= Double(Int.min), truncated < Double(Int.max) else { return nil }
+            return Int(exactly: truncated)
         case SQLITE_TEXT:
             return columnString(stmt, index: index).flatMap { Int($0) }
         default:
@@ -933,7 +906,10 @@ public actor OpenCodeSource: UsageSource {
             let val = sqlite3_column_double(stmt, index)
             return val.isFinite ? val : nil
         case SQLITE_TEXT:
-            return columnString(stmt, index: index).flatMap { Double($0) }
+            return columnString(stmt, index: index).flatMap { raw -> Double? in
+                guard let parsed = Double(raw), parsed.isFinite else { return nil }
+                return parsed
+            }
         default:
             return nil
         }

@@ -129,15 +129,15 @@ public struct TokenBreakdown: Codable, Sendable, Equatable {
     }
 
     public var totalTokens: Int {
-        inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens
+        inputTokens.saturatingAdd(outputTokens).saturatingAdd(cacheCreationTokens).saturatingAdd(cacheReadTokens)
     }
 
     public static func + (lhs: TokenBreakdown, rhs: TokenBreakdown) -> TokenBreakdown {
         TokenBreakdown(
-            inputTokens: lhs.inputTokens + rhs.inputTokens,
-            outputTokens: lhs.outputTokens + rhs.outputTokens,
-            cacheCreationTokens: lhs.cacheCreationTokens + rhs.cacheCreationTokens,
-            cacheReadTokens: lhs.cacheReadTokens + rhs.cacheReadTokens
+            inputTokens: lhs.inputTokens.saturatingAdd(rhs.inputTokens),
+            outputTokens: lhs.outputTokens.saturatingAdd(rhs.outputTokens),
+            cacheCreationTokens: lhs.cacheCreationTokens.saturatingAdd(rhs.cacheCreationTokens),
+            cacheReadTokens: lhs.cacheReadTokens.saturatingAdd(rhs.cacheReadTokens)
         )
     }
 
@@ -377,5 +377,13 @@ public enum TokenFormatter {
             return String(format: "%.0f%@", rounded, suffix)
         }
         return String(format: "%.1f%@", rounded, suffix)
+    }
+}
+
+extension Int {
+    /// Token counts come from untrusted logs; clamp instead of trapping on overflow.
+    func saturatingAdd(_ other: Int) -> Int {
+        let (sum, overflow) = addingReportingOverflow(other)
+        return overflow ? (other > 0 ? .max : .min) : sum
     }
 }

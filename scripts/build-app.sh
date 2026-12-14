@@ -57,4 +57,10 @@ if [ "${#BUNDLES[@]}" -gt 0 ]; then
 fi
 shopt -u nullglob
 
+# macOS only registers a signed bundle with the notification system. Ad-hoc signing is
+# enough for a local build and keeps the bundle identity stable across rebuilds.
+echo "Signing $APP_BUNDLE (ad-hoc)..."
+codesign --force --deep --sign - "$APP_BUNDLE"
+codesign --verify --deep --strict "$APP_BUNDLE"
+
 echo "Successfully packaged: $APP_BUNDLE"

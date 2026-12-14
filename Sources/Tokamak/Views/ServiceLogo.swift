@@ -17,10 +17,6 @@ struct ServiceLogo: View {
         }
     }
 
-    private var symbolName: String? {
-        service == .opencode ? "chevron.left.forwardslash.chevron.right" : nil
-    }
-
     private var onWhiteTile: Bool { service == .codex || service == .gemini }
 
     private var image: NSImage? {
@@ -30,10 +26,7 @@ struct ServiceLogo: View {
     var body: some View {
         let radius = size * 0.3
         Group {
-            if let symbolName {
-                Image(systemName: symbolName)
-                    .font(.system(size: size * 0.5, weight: .semibold))
-            } else if let image {
+            if let image {
                 Image(nsImage: image)
                     .resizable()
                     .interpolation(.high)

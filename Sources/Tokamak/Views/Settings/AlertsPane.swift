@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import TokamakCore
 
@@ -35,18 +36,27 @@ struct AlertsPane: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 if permissionDenied {
-                    Text(Bundle.main.bundleIdentifier == nil
-                        ? "Notifications aren't available in this build."
-                        : "Allow Tokamak in System Settings > Notifications to get alerts.")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(Bundle.main.bundleIdentifier == nil
+                            ? "Notifications aren't available in this build."
+                            : "Allow Tokamak in System Settings > Notifications to get alerts.")
+                        if Bundle.main.bundleIdentifier != nil {
+                            Button("Open Settings", action: openNotificationSettings)
+                                .buttonStyle(.link)
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.orange)
                 }
             }
         }
         .formStyle(.grouped)
         .navigationTitle("Alerts")
         .onAppear {
-            guard settings.preferences.notificationsEnabled else { return }
+            guard settings.preferences.notificationsEnabled else {
+                permissionDenied = false
+                return
+            }
             let id = requestID
             Task {
                 let authorized = await NotificationDelivery.isAuthorized()
@@ -57,5 +67,10 @@ struct AlertsPane: View {
                 }
             }
         }
+    }
+
+    private func openNotificationSettings() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") else { return }
+        NSWorkspace.shared.open(url)
     }
 }

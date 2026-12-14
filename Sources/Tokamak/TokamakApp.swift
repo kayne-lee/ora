@@ -56,6 +56,10 @@ struct TokamakApp: App {
             ClaudeUsageProvider(), CodexUsageProvider(), AgyUsageProvider(), GrokUsageProvider(), OpenCodeUsageProvider(),
         ]
         let settings = TokamakSettings()
+        if settings.preferences.notificationsEnabled {
+            // Re-register at launch so a rebuilt bundle still appears in Notifications.
+            Task { _ = await NotificationDelivery.requestAuthorizationIfNeeded() }
+        }
         let accounts = AccountStore()
         let store = UsageStore(providers: providers, accounts: accounts.accounts)
         Self.applyDisplayPreferences(settings.preferences, to: store)

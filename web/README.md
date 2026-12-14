@@ -20,3 +20,4 @@ open http://localhost:4173
 - **Open source:** the footer links to the repo, releases, Discussions, issues, contributing, security, and the MIT license.
 - **No claims that aren't in the app:** the copy describes the current providers, sources, and menu bar behavior.
 - **No analytics:** the page has no scripts other than the local `app.js`.
+- **Deployed:** https://tokamak-eight.vercel.app/ (Vercel) and the GitHub Pages mirror.

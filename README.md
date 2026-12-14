@@ -13,7 +13,7 @@ A native macOS menu bar app that shows how much room you have left in Claude Cod
 - **No new account.** Tokamak reuses the login each CLI already saved. No API-key screen, no Tokamak account.
 - **Read-only.** It reads usage fields, never prompt content, and never writes to the agent folders.
 
-Landing page: **https://kayne-lee.github.io/tokamak/**
+Landing page: **https://tokamak-eight.vercel.app/**
 
 ## Supported agents
 

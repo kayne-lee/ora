@@ -144,16 +144,16 @@ struct OpenCodeUsageProviderTests {
         #expect(OpenCodeUsageProvider.databaseURL(for: dir.path).lastPathComponent == "opencode.db")
     }
 
-    @Test("discover returns a login only when the usage call succeeds")
+    @Test("discover checks the saved login without needing the network")
     func discover() async {
         let provider = OpenCodeUsageProvider(
-            http: MockHTTP { _ in (200, Data(Self.body.utf8)) },
+            http: MockHTTP { _ in (401, Data()) },
             accessToken: { _ in "AT" }
         )
         #expect(await provider.discover(configDirectory: nil) == DiscoveredLogin())
         let signedOut = OpenCodeUsageProvider(
-            http: MockHTTP { _ in (401, Data()) },
-            accessToken: { _ in "AT" }
+            http: MockHTTP { _ in (200, Data(Self.body.utf8)) },
+            accessToken: { _ in nil }
         )
         #expect(await signedOut.discover(configDirectory: nil) == nil)
     }
@@ -222,9 +222,9 @@ public struct OpenCodeUsageProvider: AccountUsageProvider {
         self.accessToken = accessToken
     }
 
+    /// A saved login is enough to add the account; the first fetch reports network or sign-in problems.
     public func discover(configDirectory: String?) async -> DiscoveredLogin? {
-        let account = ConnectedAccount(service: .opencode, configDirectory: configDirectory)
-        return await fetchUsage(for: account, now: Date()).status == .ok ? DiscoveredLogin() : nil
+        accessToken(configDirectory) == nil ? nil : DiscoveredLogin()
     }
 
     public func fetchUsage(for account: ConnectedAccount, now: Date) async -> AccountUsage {
@@ -278,7 +278,8 @@ public struct OpenCodeUsageProvider: AccountUsageProvider {
         let token = ReadOnlySQLite.withConnection(to: dbURL) { db -> String? in
             let sql = """
             SELECT json_extract(value, '$.access') FROM credential
-            WHERE integration_id = 'opencode' AND active = 1 LIMIT 1
+            WHERE integration_id = 'opencode' AND active = 1
+            ORDER BY time_updated DESC LIMIT 1
             """
             var stmt: OpaquePointer?
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else { return nil }
@@ -328,7 +329,7 @@ if let symbolName {
 ```
 
 `Sources/Tokamak/Views/Settings/AddAccountSheet.swift`:
-- `subtitle`: `case .opencode: return "Go limits via OpenCode CLI"`.
+- `subtitle`: `case .opencode: return "Rate limits via OpenCode CLI"`.
 - `notFound` text: replace `Run \(service.rawValue) and sign in` with `Run \(service.cliName) and sign in`.
 - The `.foundText` stays generic.
 
@@ -444,10 +445,10 @@ private static let refreshOptions: [(seconds: Double, title: String)] = [
 ```
 
 `AccountsPane.swift` — commit an inline rename on focus loss:
-- Add `@FocusState private var renameFocused: Bool`.
+- Add `@FocusState private var focusedRenameID: UUID?`.
 - In `row(_:)`, on the rename `TextField`:
 ```swift
-.focused($renameFocused)
+.focused($focusedRenameID, equals: account.id)
 .onSubmit { commitRename(account.id) }
 .onExitCommand {
     renameText = account.label ?? ""
@@ -456,15 +457,16 @@ private static let refreshOptions: [(seconds: Double, title: String)] = [
 ```
 - After the TextField, add:
 ```swift
-.onChange(of: renameFocused) { _, focused in
-    if !focused, let id = renamingID { commitRename(id) }
+.onChange(of: focusedRenameID) { old, _ in
+    if old == account.id, renamingID == account.id { commitRename(account.id) }
 }
 ```
-- In `primaryAction`, start focus:
+- In `primaryAction`, commit any in-progress rename, then start focus:
 ```swift
+if let current = renamingID { commitRename(current) }
 renameText = account.label ?? ""
 renamingID = id
-Task { @MainActor in renameFocused = true }
+Task { @MainActor in focusedRenameID = id }
 ```
 
 `AlertsPane.swift` — do not leave the toggle on when permission is denied:

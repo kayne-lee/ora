@@ -80,25 +80,25 @@ struct OpenCodeUsageProviderTests {
         #expect(sqlite3_open(dbURL.path, &db) == SQLITE_OK)
         defer { sqlite3_close_v2(db) }
         #expect(sqlite3_exec(db, """
-            CREATE TABLE credential (id text PRIMARY KEY, integration_id text, label text, value text, active integer);
-            INSERT INTO credential VALUES ('a', 'opencode', 'Personal', '{"type":"oauth","access":"AT"}', 1);
-            INSERT INTO credential VALUES ('b', 'opencode', 'Old', '{"type":"oauth","access":"OLD"}', 0);
+            CREATE TABLE credential (id text PRIMARY KEY, integration_id text, label text, value text, active integer, time_updated integer);
+            INSERT INTO credential VALUES ('a', 'opencode', 'Personal', '{"type":"oauth","access":"AT"}', 1, 2);
+            INSERT INTO credential VALUES ('b', 'opencode', 'Old', '{"type":"oauth","access":"OLD"}', 0, 1);
             """, nil, nil, nil) == SQLITE_OK)
 
         #expect(OpenCodeUsageProvider.readAccessToken(configDirectory: dir.path) == "AT")
         #expect(OpenCodeUsageProvider.databaseURL(for: dir.path).lastPathComponent == "opencode.db")
     }
 
-    @Test("discover returns a login only when the usage call succeeds")
+    @Test("discover checks the saved login without needing the network")
     func discover() async {
         let provider = OpenCodeUsageProvider(
-            http: MockHTTP { _ in (200, Data(Self.body.utf8)) },
+            http: MockHTTP { _ in (401, Data()) },
             accessToken: { _ in "AT" }
         )
         #expect(await provider.discover(configDirectory: nil) == DiscoveredLogin())
         let signedOut = OpenCodeUsageProvider(
-            http: MockHTTP { _ in (401, Data()) },
-            accessToken: { _ in "AT" }
+            http: MockHTTP { _ in (200, Data(Self.body.utf8)) },
+            accessToken: { _ in nil }
         )
         #expect(await signedOut.discover(configDirectory: nil) == nil)
     }

@@ -22,9 +22,9 @@ public struct OpenCodeUsageProvider: AccountUsageProvider {
         self.accessToken = accessToken
     }
 
+    /// A saved login is enough to add the account; the first fetch reports network or sign-in problems.
     public func discover(configDirectory: String?) async -> DiscoveredLogin? {
-        let account = ConnectedAccount(service: .opencode, configDirectory: configDirectory)
-        return await fetchUsage(for: account, now: Date()).status == .ok ? DiscoveredLogin() : nil
+        accessToken(configDirectory) == nil ? nil : DiscoveredLogin()
     }
 
     public func fetchUsage(for account: ConnectedAccount, now: Date) async -> AccountUsage {
@@ -79,7 +79,8 @@ public struct OpenCodeUsageProvider: AccountUsageProvider {
         let token = ReadOnlySQLite.withConnection(to: dbURL) { db -> String? in
             let sql = """
             SELECT json_extract(value, '$.access') FROM credential
-            WHERE integration_id = 'opencode' AND active = 1 LIMIT 1
+            WHERE integration_id = 'opencode' AND active = 1
+            ORDER BY time_updated DESC LIMIT 1
             """
             var stmt: OpaquePointer?
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else { return nil }

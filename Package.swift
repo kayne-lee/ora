@@ -1,11 +1,11 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.2
 
 import PackageDescription
 
 let package = Package(
     name: "Tokamak",
     platforms: [
-        .macOS(.v15)
+        .macOS(.v26)
     ],
     products: [
         .library(
@@ -25,7 +25,10 @@ let package = Package(
         .executableTarget(
             name: "Tokamak",
             dependencies: ["TokamakCore"],
-            path: "Sources/Tokamak"
+            path: "Sources/Tokamak",
+            resources: [
+                .process("Resources")
+            ]
         ),
         .testTarget(
             name: "TokamakTests",

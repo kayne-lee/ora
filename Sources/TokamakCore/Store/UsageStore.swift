@@ -4,8 +4,7 @@ import Observation
 @MainActor
 @Observable
 public final class UsageStore {
-    public private(set) var snapshot: UsageSnapshot
-    public var selectedRange: UsageRange
+    public private(set) var dashboard: UsageDashboard
     public private(set) var isRefreshing: Bool = false
     public var showPercentInMenuBar: Bool = true
     public var refreshIntervalSeconds: TimeInterval {
@@ -20,49 +19,46 @@ public final class UsageStore {
             }
         }
     }
-    public var onSnapshotUpdated: ((UsageSnapshot) -> Void)?
+    public var onDashboardUpdated: ((UsageDashboard) -> Void)?
 
-    @ObservationIgnored private var sources: [any UsageSource]
+    @ObservationIgnored private let providers: [any AccountUsageProvider]
+    @ObservationIgnored private var accounts: [ConnectedAccount]
     @ObservationIgnored private let cache: UsageCache?
-    @ObservationIgnored private let calendar: Calendar
-    @ObservationIgnored private var watcher: DirectoryWatcher?
     @ObservationIgnored private var pollingTask: Task<Void, Never>?
     @ObservationIgnored private var activeRefreshTask: Task<Void, Never>?
     @ObservationIgnored private var pendingRefreshNow: Date?
     @ObservationIgnored private var isStarted: Bool = false
+    /// When each account last reported rate limited; entries are skipped for `rateLimitBackoff`.
+    @ObservationIgnored private var rateLimitedAt: [UUID: Date] = [:]
+    @ObservationIgnored private let rateLimitBackoff: TimeInterval = 300
 
     public init(
-        sources: [any UsageSource],
+        providers: [any AccountUsageProvider],
+        accounts: [ConnectedAccount],
         cache: UsageCache? = UsageCache(),
-        refreshIntervalSeconds: TimeInterval = 60,
-        calendar: Calendar = .current
+        refreshIntervalSeconds: TimeInterval = 60
     ) {
-        self.sources = sources
+        self.providers = providers
+        self.accounts = accounts
         self.cache = cache
         self.refreshIntervalSeconds = max(1.0, refreshIntervalSeconds)
-        self.calendar = calendar
-        self.selectedRange = .today
-        self.snapshot = UsageSnapshot(range: .today, agents: [])
+        self.dashboard = .empty
     }
 
     public func start() {
         guard !isStarted else { return }
         isStarted = true
 
-        if snapshot.agents.isEmpty, let cached = cache?.load() {
-            snapshot = cached
+        if dashboard.accounts.isEmpty, let cached = cache?.load() {
+            dashboard = cached
         }
 
-        restartWatcher()
         restartPollingTask()
         triggerRefresh()
     }
 
     public func stop() {
         isStarted = false
-        watcher?.stop()
-        watcher = nil
-
         pollingTask?.cancel()
         pollingTask = nil
 
@@ -87,16 +83,8 @@ public final class UsageStore {
         await task.value
     }
 
-    public func selectRange(_ range: UsageRange) {
-        selectedRange = range
-        triggerRefresh()
-    }
-
-    public func updateSources(_ newSources: [any UsageSource]) {
-        sources = newSources
-        if isStarted {
-            restartWatcher()
-        }
+    public func updateAccounts(_ accounts: [ConnectedAccount]) {
+        self.accounts = accounts
         triggerRefresh()
     }
 
@@ -119,51 +107,34 @@ public final class UsageStore {
         var nextNow: Date? = initialNow
         while let passNow = nextNow, !Task.isCancelled {
             nextNow = nil
-            let passRange = selectedRange
-            let passSources = sources
-            let passStartDate = passRange.startDate(relativeTo: passNow, calendar: calendar)
-            let passCache = cache
+            let passAccounts = accounts
+            let previous = Dictionary(dashboard.accounts.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })
+            let skipped = passAccounts.compactMap { account -> AccountUsage? in
+                guard let at = rateLimitedAt[account.id], passNow.timeIntervalSince(at) < rateLimitBackoff else { return nil }
+                return previous[account.id]
+            }
+            let skippedIDs = Set(skipped.map(\.id))
+            let toFetch = passAccounts.filter { !skippedIDs.contains($0.id) }
 
-            let agents = await Self.fetchAgents(
-                sources: passSources,
-                startDate: passStartDate,
-                now: passNow
-            )
-
+            let fetched = await Self.fetchAll(providers: providers, accounts: toFetch, now: passNow)
             guard !Task.isCancelled else { break }
 
-            let newSnapshot = UsageSnapshot(
-                range: passRange,
-                agents: agents,
-                updatedAt: passNow
-            )
-
-            // Skip publishing a superseded range if a newer range switch is already queued.
-            let hasQueuedRangeChange = pendingRefreshNow != nil && selectedRange != passRange
-            if !hasQueuedRangeChange {
-                snapshot = newSnapshot
-                await Self.saveCache(passCache, snapshot: newSnapshot)
-                guard !Task.isCancelled else { break }
-                onSnapshotUpdated?(newSnapshot)
+            for usage in fetched {
+                rateLimitedAt[usage.id] = usage.status.isRateLimited ? passNow : nil
             }
+            let ids = Set(passAccounts.map(\.id))
+            rateLimitedAt = rateLimitedAt.filter { ids.contains($0.key) }
+
+            let newDashboard = UsageDashboard(accounts: fetched + skipped, updatedAt: passNow)
+            dashboard = newDashboard
+            cache?.save(newDashboard)
+            onDashboardUpdated?(newDashboard)
 
             if let queuedNow = pendingRefreshNow {
                 pendingRefreshNow = nil
                 nextNow = queuedNow
             }
         }
-    }
-
-    private func restartWatcher() {
-        watcher?.stop()
-        let directories = sources.map(\.rootDirectory)
-        let newWatcher = DirectoryWatcher(directories: directories) { [weak self] in
-            Task { @MainActor [weak self] in
-                await self?.refresh()
-            }
-        }
-        watcher = newWatcher
-        newWatcher.start()
     }
 
     private func restartPollingTask() {
@@ -178,28 +149,24 @@ public final class UsageStore {
         }
     }
 
-    nonisolated private static func fetchAgents(
-        sources: [any UsageSource],
-        startDate: Date,
+    nonisolated private static func fetchAll(
+        providers: [any AccountUsageProvider],
+        accounts: [ConnectedAccount],
         now: Date
-    ) async -> [AgentUsage] {
-        await withTaskGroup(of: (Int, AgentUsage).self) { group in
-            for (index, source) in sources.enumerated() {
-                group.addTask {
-                    let usage = await source.load(since: startDate, now: now)
-                    return (index, usage)
+    ) async -> [AccountUsage] {
+        await withTaskGroup(of: AccountUsage.self) { group in
+            for account in accounts {
+                guard let provider = providers.first(where: { $0.service == account.service }) else {
+                    group.addTask {
+                        AccountUsage(account: account, status: .unavailable("No provider for \(account.service.displayName)"), fetchedAt: now)
+                    }
+                    continue
                 }
+                group.addTask { await provider.fetchUsage(for: account, now: now) }
             }
-
-            var ordered = [AgentUsage?](repeating: nil, count: sources.count)
-            for await (index, usage) in group {
-                ordered[index] = usage
-            }
-            return ordered.compactMap { $0 }
+            var results: [AccountUsage] = []
+            for await usage in group { results.append(usage) }
+            return results
         }
-    }
-
-    nonisolated private static func saveCache(_ cache: UsageCache?, snapshot: UsageSnapshot) async {
-        cache?.save(snapshot)
     }
 }

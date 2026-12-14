@@ -53,7 +53,7 @@ struct TokamakApp: App {
 
     init() {
         let providers: [any AccountUsageProvider] = [
-            ClaudeUsageProvider(), CodexUsageProvider(), AgyUsageProvider(), GrokUsageProvider(),
+            ClaudeUsageProvider(), CodexUsageProvider(), AgyUsageProvider(), GrokUsageProvider(), OpenCodeUsageProvider(),
         ]
         let settings = TokamakSettings()
         let accounts = AccountStore()

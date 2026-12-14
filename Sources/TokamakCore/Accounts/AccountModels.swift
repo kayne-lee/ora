@@ -1,7 +1,7 @@
 import Foundation
 
 public enum AccountService: String, Codable, CaseIterable, Sendable, Identifiable {
-    case claude, codex, gemini, grok
+    case claude, codex, gemini, grok, opencode
 
     public var id: String { rawValue }
 
@@ -11,6 +11,7 @@ public enum AccountService: String, Codable, CaseIterable, Sendable, Identifiabl
         case .codex: return "Codex"
         case .gemini: return "Antigravity"
         case .grok: return "Grok"
+        case .opencode: return "OpenCode"
         }
     }
 
@@ -21,10 +22,22 @@ public enum AccountService: String, Codable, CaseIterable, Sendable, Identifiabl
         case .codex: return home.appendingPathComponent(".codex", isDirectory: true)
         case .gemini: return nil
         case .grok: return nil
+        case .opencode: return home.appendingPathComponent(".local/share/opencode", isDirectory: true)
         }
     }
 
-    public var supportsCustomFolder: Bool { self != .grok && self != .gemini }
+    public var supportsCustomFolder: Bool { self != .grok && self != .gemini && self != .opencode }
+
+    /// The command a person runs to sign in again.
+    public var cliName: String {
+        switch self {
+        case .claude: return "claude"
+        case .codex: return "codex"
+        case .gemini: return "agy"
+        case .grok: return "grok"
+        case .opencode: return "opencode"
+        }
+    }
 }
 
 public struct ConnectedAccount: Codable, Sendable, Equatable, Identifiable {

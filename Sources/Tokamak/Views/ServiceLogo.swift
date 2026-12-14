@@ -13,7 +13,12 @@ struct ServiceLogo: View {
         case .codex: return "openai"
         case .gemini: return "antigravity"
         case .grok: return "grok"
+        case .opencode: return "opencode"
         }
+    }
+
+    private var symbolName: String? {
+        service == .opencode ? "chevron.left.forwardslash.chevron.right" : nil
     }
 
     private var onWhiteTile: Bool { service == .codex || service == .gemini }
@@ -25,7 +30,10 @@ struct ServiceLogo: View {
     var body: some View {
         let radius = size * 0.3
         Group {
-            if let image {
+            if let symbolName {
+                Image(systemName: symbolName)
+                    .font(.system(size: size * 0.5, weight: .semibold))
+            } else if let image {
                 Image(nsImage: image)
                     .resizable()
                     .interpolation(.high)

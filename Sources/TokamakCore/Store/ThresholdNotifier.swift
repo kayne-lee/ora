@@ -54,6 +54,19 @@ public enum NotificationDelivery {
         try? await center.add(request)
     }
 
+    /// Non-prompting check for UI that wants to show whether alerts can arrive.
+    public static func isAuthorized() async -> Bool {
+        guard Bundle.main.bundleIdentifier != nil else { return false }
+
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        switch settings.authorizationStatus {
+        case .authorized, .provisional:
+            return true
+        default:
+            return false
+        }
+    }
+
     public static func requestAuthorizationIfNeeded() async -> Bool {
         guard Bundle.main.bundleIdentifier != nil else { return false }
 

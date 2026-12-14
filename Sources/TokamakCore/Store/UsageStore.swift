@@ -6,7 +6,6 @@ import Observation
 public final class UsageStore {
     public private(set) var dashboard: UsageDashboard
     public private(set) var isRefreshing: Bool = false
-    public var showPercentInMenuBar: Bool = true
     public var refreshIntervalSeconds: TimeInterval {
         didSet {
             let clamped = max(1.0, refreshIntervalSeconds)

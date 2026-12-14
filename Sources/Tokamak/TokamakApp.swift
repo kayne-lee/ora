@@ -26,7 +26,7 @@ private struct MenuBarLabelHost: View {
     let accounts: AccountStore
 
     var body: some View {
-        MenuBarLabelView(dashboard: store.dashboard, showPercent: store.showPercentInMenuBar)
+        MenuBarLabelView(dashboard: store.dashboard)
             .onChange(of: accounts.accounts) { _, new in store.updateAccounts(new) }
     }
 }
@@ -53,7 +53,7 @@ struct TokamakApp: App {
 
     init() {
         let providers: [any AccountUsageProvider] = [
-            ClaudeUsageProvider(), CodexUsageProvider(), AgyUsageProvider(), GrokUsageProvider(),
+            ClaudeUsageProvider(), CodexUsageProvider(), AgyUsageProvider(), GrokUsageProvider(), OpenCodeUsageProvider(),
         ]
         let settings = TokamakSettings()
         let accounts = AccountStore()
@@ -102,7 +102,6 @@ struct TokamakApp: App {
     }
 
     private static func applyDisplayPreferences(_ prefs: TokamakPreferences, to store: UsageStore) {
-        store.showPercentInMenuBar = prefs.showPercentInMenuBar
         if store.refreshIntervalSeconds != prefs.refreshIntervalSeconds {
             store.refreshIntervalSeconds = prefs.refreshIntervalSeconds
         }

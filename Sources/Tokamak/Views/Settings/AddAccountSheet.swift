@@ -103,7 +103,7 @@ struct AddAccountSheet: View {
             case .found(let login):
                 Text(Self.foundText(service, login))
             case .notFound:
-                Text("No \(service.displayName) login found. Run \(service.rawValue) and sign in, then try again.")
+                Text("No \(service.displayName) login found. Run \(service.cliName) and sign in, then try again.")
             }
 
             HStack(spacing: 4) {
@@ -141,6 +141,7 @@ struct AddAccountSheet: View {
         case .codex: return "ChatGPT plan via Codex CLI"
         case .gemini: return "Google account via Antigravity CLI (agy)"
         case .grok: return "xAI account via Grok CLI"
+        case .opencode: return "Rate limits via OpenCode CLI"
         }
     }
 

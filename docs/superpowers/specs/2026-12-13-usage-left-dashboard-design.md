@@ -41,20 +41,20 @@ The user confirmed network access is fine.
 
 | Service | Login read from | Usage call | Limits shown |
 |---|---|---|---|
-| Claude | macOS Keychain, generic password service `Claude Code-credentials` (JSON `claudeAiOauth.accessToken`, `expiresAt`, `subscriptionType`). Other config dirs use a suffixed service name. Email/plan from `<configDir>/.claude.json` → `oauthAccount` (`emailAddress`, `organizationName`) | `GET https://api.anthropic.com/api/oauth/usage`, headers `Authorization: Bearer <token>`, `anthropic-beta: oauth-2025-04-20` | `five_hour`, `seven_day`, and model-specific weekly windows when present (`utilization` 0–100, `resets_at`) |
+| Claude | none read by Tokamak (no Keychain access). `claude auth status --json` → `loggedIn`, `email`, `subscriptionType` (plan), 15 s timeout. A non-default config folder is passed as `CLAUDE_CONFIG_DIR` | run `claude -p /usage --output-format json --no-session-persistence` from the temp directory, 30 s timeout → `{is_error, result}`; `result` is the `/usage` text. `--no-session-persistence` keeps each poll from saving a session. Binary looked up at `/opt/homebrew/bin/claude`, `~/.local/bin/claude`, `~/.claude/local/claude`, `/usr/local/bin/claude` | parsed line by line: `Current session: N% used … resets <when> (<TZ>)` → 5-hour; `Current week (all models)` → Weekly; `Current week (<Model>)` → `Weekly (<Model>)`. Reset text has no year: take the current one, or next year if that is over a day in the past |
 | Codex | `<CODEX_HOME or ~/.codex>/auth.json` → `tokens.access_token`, `tokens.account_id` | `GET https://chatgpt.com/backend-api/wham/usage`, headers `Authorization: Bearer …`, `ChatGPT-Account-Id: …` | primary (5-hour) and secondary (weekly) windows: `used_percent`, reset time; `plan_type` |
 | Gemini | `<~/.gemini>/oauth_creds.json` (`access_token`, `expiry_date`); email from `google_accounts.json` → `active` | Code Assist: `POST https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist` (for project + tier), then `…:retrieveUserQuota` | per-model daily buckets (`remainingFraction`, `resetTime`); show the tightest one, list others in the card |
 | Grok | none read by Tokamak | run `grok usage --json` (verified 2026-12-13) → `{status, plan, period, usedPercent, resetsAt}`. Binary looked up at `~/.grok/bin/grok`, then `~/.local/bin/grok`, then `/opt/homebrew/bin/grok` (a menu bar app doesn't inherit the shell `PATH`). 15 s timeout | one window: weekly/monthly. *Call:* one Grok account only, since the command reports whichever account the CLI is signed into; the folder picker is hidden for Grok |
 
 Codex keeps its existing log parser as a fallback when the network call fails (logs already carry `rate_limits`).
 
-Endpoint shapes for Claude, Codex and Gemini are from the CLIs' own behaviour and must be confirmed against a live response in the first build step. Each client decodes leniently (unknown fields ignored, missing windows skipped) and turns any non-2xx into an account status, never a crash.
+Endpoint shapes for Codex and Gemini are from the CLIs' own behaviour and must be confirmed against a live response in the first build step. Each client decodes leniently (unknown fields ignored, missing windows skipped) and turns any non-2xx into an account status, never a crash.
 
 ## Token rules
 
 - Read-only. If a token is expired (`expiresAt`/`expiry_date` in the past, or a 401), mark the account **"Sign in again"** with a hint (`run claude` / `codex login` / `gemini`) and do not refresh it. The CLI refreshes its own token next time it runs; Tokamak picks it up on the next poll.
-- Tokens are re-read from disk/Keychain on each poll, never cached to Tokamak's own storage.
-- Keychain: the first read triggers macOS's "allow access" prompt; the user picks "Always Allow".
+- Tokens are re-read from disk on each poll, never cached to Tokamak's own storage.
+- Claude: Tokamak never reads the Claude Code token. It runs the `claude` CLI (`auth status --json`, then `-p /usage --output-format json --no-session-persistence`), which uses and refreshes its own Keychain login, so there is no Keychain prompt. `is_error`, a non-zero exit, or "not logged in" / `/login` text → **"Sign in again"**; no response in 30 s → "Claude didn't respond".
 
 ## Accounts model
 
@@ -140,6 +140,5 @@ First launch migration: auto-add one account for each service whose default logi
 
 ## Left to the builder
 
-- Exact Keychain service-name suffix for non-default Claude config dirs (inspect what Claude Code writes).
 - Exact Codex/Gemini response field names (confirm against live responses in step 1).
 - Card spacing, animation, and copy details within the mockups.

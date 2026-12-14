@@ -7,22 +7,18 @@ public struct TokamakPreferences: Codable, Sendable, Equatable {
     public static let maxRefreshIntervalSeconds: Double = 600
     public static let defaultRefreshIntervalSeconds: Double = 60
 
-    public var showPercentInMenuBar: Bool
     public var refreshIntervalSeconds: Double
     public var notificationsEnabled: Bool
 
     enum CodingKeys: String, CodingKey {
-        case showPercentInMenuBar
         case refreshIntervalSeconds
         case notificationsEnabled
     }
 
     public init(
-        showPercentInMenuBar: Bool = true,
         refreshIntervalSeconds: Double = TokamakPreferences.defaultRefreshIntervalSeconds,
         notificationsEnabled: Bool = false
     ) {
-        self.showPercentInMenuBar = showPercentInMenuBar
         self.refreshIntervalSeconds = Self.clampRefreshInterval(refreshIntervalSeconds)
         self.notificationsEnabled = notificationsEnabled
     }
@@ -30,13 +26,11 @@ public struct TokamakPreferences: Codable, Sendable, Equatable {
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
 
-        let showPercent = try container.decodeIfPresent(Bool.self, forKey: .showPercentInMenuBar) ?? true
         let refresh = try container.decodeIfPresent(Double.self, forKey: .refreshIntervalSeconds) ?? Self.defaultRefreshIntervalSeconds
 
         let notifications = try container.decodeIfPresent(Bool.self, forKey: .notificationsEnabled) ?? false
 
         self.init(
-            showPercentInMenuBar: showPercent,
             refreshIntervalSeconds: refresh,
             notificationsEnabled: notifications
         )
@@ -44,14 +38,12 @@ public struct TokamakPreferences: Codable, Sendable, Equatable {
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(showPercentInMenuBar, forKey: .showPercentInMenuBar)
         try container.encode(Self.clampRefreshInterval(refreshIntervalSeconds), forKey: .refreshIntervalSeconds)
         try container.encode(notificationsEnabled, forKey: .notificationsEnabled)
     }
 
     public func sanitized() -> TokamakPreferences {
         TokamakPreferences(
-            showPercentInMenuBar: showPercentInMenuBar,
             refreshIntervalSeconds: refreshIntervalSeconds,
             notificationsEnabled: notificationsEnabled
         )

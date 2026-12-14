@@ -47,8 +47,10 @@ struct AlertsPane: View {
         .navigationTitle("Alerts")
         .onAppear {
             guard settings.preferences.notificationsEnabled else { return }
+            let id = requestID
             Task {
                 let granted = await NotificationDelivery.requestAuthorizationIfNeeded()
+                guard id == requestID else { return }
                 if !granted {
                     settings.preferences.notificationsEnabled = false
                     permissionDenied = true

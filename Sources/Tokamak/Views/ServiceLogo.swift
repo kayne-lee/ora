@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import TokamakCore
 
-/// Bundled service logo in a rounded tile. OpenAI and Gemini marks sit on a white tile in both modes.
+/// Bundled service logo in a rounded tile. OpenAI and Antigravity marks sit on a white tile in both modes.
 struct ServiceLogo: View {
     let service: AccountService
     var size: CGFloat = 22
@@ -11,7 +11,7 @@ struct ServiceLogo: View {
         switch service {
         case .claude: return "claude"
         case .codex: return "openai"
-        case .gemini: return "gemini"
+        case .gemini: return "antigravity"
         case .grok: return "grok"
         }
     }

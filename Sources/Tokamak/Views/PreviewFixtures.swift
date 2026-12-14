@@ -40,7 +40,7 @@ enum PreviewFixtures {
                           window("7d", "Weekly", used: 97, minutes: 10_080, resetIn: 3 * 86_400)]),
             AccountUsage(
                 account: ConnectedAccount(service: .gemini), email: "me@gmail.com",
-                status: .signInAgain(hint: "Run gemini to sign in again")),
+                status: .signInAgain(hint: "Run agy login to sign in again")),
             AccountUsage(
                 account: ConnectedAccount(service: .grok),
                 status: .unavailable("Usage is managed by your team")),

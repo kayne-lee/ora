@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import SwiftUI
 import TokamakCore
 
@@ -8,6 +9,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApplication.shared.setActivationPolicy(.accessory)
+        // Start at login, but only for the installed copy, not dev builds. Turn off in System Settings > Login Items.
+        if Bundle.main.bundlePath.hasPrefix("/Applications/"), SMAppService.mainApp.status != .enabled {
+            try? SMAppService.mainApp.register()
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -48,7 +53,7 @@ struct TokamakApp: App {
 
     init() {
         let providers: [any AccountUsageProvider] = [
-            ClaudeUsageProvider(), CodexUsageProvider(), GeminiUsageProvider(), GrokUsageProvider(),
+            ClaudeUsageProvider(), CodexUsageProvider(), AgyUsageProvider(), GrokUsageProvider(),
         ]
         let settings = TokamakSettings()
         let accounts = AccountStore()

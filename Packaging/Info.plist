@@ -8,6 +8,8 @@
     <string>Tokamak</string>
     <key>CFBundleExecutable</key>
     <string>Tokamak</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>com.tokamak.app</string>
     <key>CFBundleInfoDictionaryVersion</key>

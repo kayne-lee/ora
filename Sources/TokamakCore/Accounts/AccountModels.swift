@@ -9,7 +9,7 @@ public enum AccountService: String, Codable, CaseIterable, Sendable, Identifiabl
         switch self {
         case .claude: return "Claude"
         case .codex: return "Codex"
-        case .gemini: return "Gemini"
+        case .gemini: return "Antigravity"
         case .grok: return "Grok"
         }
     }
@@ -19,12 +19,12 @@ public enum AccountService: String, Codable, CaseIterable, Sendable, Identifiabl
         switch self {
         case .claude: return home.appendingPathComponent(".claude", isDirectory: true)
         case .codex: return home.appendingPathComponent(".codex", isDirectory: true)
-        case .gemini: return home.appendingPathComponent(".gemini", isDirectory: true)
+        case .gemini: return nil
         case .grok: return nil
         }
     }
 
-    public var supportsCustomFolder: Bool { self != .grok }
+    public var supportsCustomFolder: Bool { self != .grok && self != .gemini }
 }
 
 public struct ConnectedAccount: Codable, Sendable, Equatable, Identifiable {

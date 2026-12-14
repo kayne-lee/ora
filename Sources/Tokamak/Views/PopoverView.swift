@@ -37,6 +37,17 @@ struct PopoverView: View {
             Spacer()
             if store.isRefreshing {
                 ProgressView().controlSize(.mini)
+            } else {
+                Button {
+                    Task { await store.refresh() }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                .buttonStyle(.borderless)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .help("Refresh")
+                .accessibilityLabel("Refresh")
             }
             if !dashboard.accounts.isEmpty {
                 Text("Updated \(dashboard.updatedAt, format: .relative(presentation: .named))")

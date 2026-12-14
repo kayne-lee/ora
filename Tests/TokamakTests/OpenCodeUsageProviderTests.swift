@@ -66,7 +66,7 @@ struct OpenCodeUsageProviderTests {
     @Test("Network failure is unavailable")
     func networkFailure() async {
         let usage = await Self.fetch { _ in throw URLError(.notConnectedToInternet) }
-        #expect(usage.status == .unavailable("Couldn't reach OpenCode"))
+        #expect(usage.status == .unavailable("Couldn't reach OpenCode. Check your connection."))
     }
 
     @Test("Reads the active OpenCode OAuth token from a read-only database")

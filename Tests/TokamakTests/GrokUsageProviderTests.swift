@@ -93,18 +93,4 @@ struct GrokUsageProviderTests {
         #expect(await provider(result: ok(Self.okJSON)).discover(configDirectory: nil) == DiscoveredLogin(email: nil, plan: "Plus"))
         #expect(await provider(exists: false, result: ok(Self.okJSON)).discover(configDirectory: nil) == nil)
     }
-
-    @Test func runProcessReturnsOutput() async throws {
-        let r = try await GrokUsageProvider.runProcess(URL(fileURLWithPath: "/bin/echo"), ["hi"], 5)
-        #expect(r.status == 0)
-        #expect(String(decoding: r.stdout, as: UTF8.self) == "hi\n")
-    }
-
-    @Test func runProcessTimesOut() async {
-        let start = Date()
-        await #expect(throws: (any Error).self) {
-            _ = try await GrokUsageProvider.runProcess(URL(fileURLWithPath: "/bin/sleep"), ["10"], 0.5)
-        }
-        #expect(Date().timeIntervalSince(start) < 3)
-    }
 }

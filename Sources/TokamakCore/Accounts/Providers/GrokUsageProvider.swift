@@ -20,9 +20,9 @@ public struct GrokUsageProvider: AccountUsageProvider {
     }
 
     public init(
-        runCommand: @Sendable @escaping (URL, [String], TimeInterval) async throws -> (status: Int32, stdout: Data) = GrokUsageProvider.runProcess,
+        runCommand: @escaping RunCommand = { try await CLIRunner.run($0, $1, timeout: $2) },
         candidateBinaries: [URL] = GrokUsageProvider.defaultBinaries,
-        fileExists: @Sendable @escaping (URL) -> Bool = { FileManager.default.isExecutableFile(atPath: $0.path) }
+        fileExists: @Sendable @escaping (URL) -> Bool = CLIRunner.isExecutable
     ) {
         self.runCommand = runCommand
         self.candidateBinaries = candidateBinaries
@@ -38,7 +38,7 @@ public struct GrokUsageProvider: AccountUsageProvider {
         func result(_ status: AccountStatus, plan: String? = nil, windows: [RateLimitWindow] = []) -> AccountUsage {
             AccountUsage(account: account, plan: plan, windows: windows, status: status, fetchedAt: now)
         }
-        guard let binary = candidateBinaries.first(where: fileExists) else { return result(.unavailable("Grok CLI not found")) }
+        guard let binary = CLIRunner.locate(candidateBinaries, fileExists: fileExists) else { return result(.unavailable("Grok CLI not found")) }
         let output: (status: Int32, stdout: Data)
         do { output = try await runCommand(binary, ["usage", "--json"], 15) } catch { return result(.unavailable("Grok didn't respond")) }
         guard output.status == 0 else { return result(.unavailable("Grok usage failed")) }
@@ -56,45 +56,4 @@ public struct GrokUsageProvider: AccountUsageProvider {
             resetsAt: (json["resetsAt"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) })
         return result(.ok, plan: json["plan"] as? String, windows: [window])
     }
-
-    private struct TimedOut: Error {}
-
-    /// Runs the binary, reads stdout to EOF (no pipe-buffer deadlock), and terminates it after `timeout`.
-    public static let runProcess: RunCommand = { url, args, timeout in
-        let process = Process()
-        process.executableURL = url
-        process.arguments = args
-        var env = ProcessInfo.processInfo.environment
-        env["HOME"] = FileManager.default.homeDirectoryForCurrentUser.path
-        process.environment = env
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        process.standardInput = FileHandle.nullDevice
-
-        let gate = Gate()
-        return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<(status: Int32, stdout: Data), Error>) in
-            do { try process.run() } catch { cont.resume(throwing: error); return }
-            // Whoever wins the gate resumes the continuation, so it fires exactly once even if EOF never comes.
-            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
-                guard gate.claim() else { return }
-                cont.resume(throwing: TimedOut())
-                process.terminate()
-                DispatchQueue.global().asyncAfter(deadline: .now() + 1) {
-                    if process.isRunning { kill(process.processIdentifier, SIGKILL) }
-                }
-            }
-            DispatchQueue.global().async {
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                process.waitUntilExit()
-                if gate.claim() { cont.resume(returning: (process.terminationStatus, data)) }
-            }
-        }
-    }
-}
-
-private final class Gate: @unchecked Sendable {
-    private let lock = NSLock()
-    private var claimed = false
-    func claim() -> Bool { lock.lock(); defer { lock.unlock() }; if claimed { return false }; claimed = true; return true }
 }

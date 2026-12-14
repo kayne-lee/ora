@@ -141,7 +141,7 @@ struct AddAccountSheet: View {
         case .codex: return "ChatGPT plan via Codex CLI"
         case .gemini: return "Google account via Antigravity CLI (agy)"
         case .grok: return "xAI account via Grok CLI"
-        case .opencode: return "Go limits via OpenCode CLI"
+        case .opencode: return "Rate limits via OpenCode CLI"
         }
     }
 

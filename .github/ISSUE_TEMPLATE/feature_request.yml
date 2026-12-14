@@ -1,0 +1,35 @@
+name: Feature request
+description: Suggest a provider, a UI change, or a workflow improvement.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like Tokamak to do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What have you tried or considered?
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - New provider
+        - Existing provider
+        - Menu bar or popover
+        - Settings
+        - Notifications
+        - Landing page
+        - Other
+    validations:
+      required: true

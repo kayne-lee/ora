@@ -1,0 +1,67 @@
+name: Bug report
+description: Something in the app or a provider is wrong.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include access tokens, `auth.json`, `opencode.db`, or `usage-cache.json`.
+        For a security issue, use the private report link instead.
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: macOS 26.0
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Tokamak version or commit
+      placeholder: v0.1.0, or main @ abc1234
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Which agent?
+      options:
+        - Claude Code
+        - Codex
+        - Antigravity
+        - Grok
+        - OpenCode
+        - All agents
+        - Not agent-specific
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you see, and where?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Click the menu bar ring
+        2. Open Settings → Accounts
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs (redacted)
+      description: Remove tokens, emails, and usage data before pasting.
+      render: shell

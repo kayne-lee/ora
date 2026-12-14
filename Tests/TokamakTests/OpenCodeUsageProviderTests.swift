@@ -44,6 +44,7 @@ struct OpenCodeUsageProviderTests {
         #expect(abs(resets[2] - 1_799_898_710) < 0.001)
         let request = try #require(seen.get())
         #expect(request.url?.absoluteString == "https://opencode.ai/zen/go/v1/usage")
+        #expect(request.cachePolicy == .reloadIgnoringLocalCacheData)
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer AT")
     }
 

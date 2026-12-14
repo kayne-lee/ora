@@ -15,11 +15,11 @@ open http://localhost:4173/demo.html
 - **Theme:** the actual app UI. A macOS menu bar scene, a Liquid Glass popover with the real account cards, the Settings window, and the same agent logos. System font stack (SF Pro on macOS), system blue accent, green/orange/red limit bars.
 - **Light and dark:** follows `prefers-color-scheme`; the header toggle sets an explicit theme.
 - **Demo:** `demo.html` is the short auto-playing scene used for the X clip. `assets/demo.gif` is the recorded clip.
-- **Download:** links to the `v0.1.0` universal DMG release asset. The app is ad-hoc signed, not notarized, so the page tells people to right-click → Open if macOS blocks it.
+- **Download:** links to the `v0.1.1` universal DMG release asset. The app is ad-hoc signed, not notarized, so the page tells people to right-click → Open if macOS blocks it.
 - **Open source:** links to the repo, releases, Discussions, issues, contributing, security, and the MIT license.
 - **No claims that aren't in the app:** the copy describes the current providers, sources, and menu bar behavior.
 - **No analytics:** the page has no scripts other than the local `app.js`.
-- **Deployed:** https://tokamak-eight.vercel.app/ (Vercel) and the GitHub Pages mirror.
+- **Deployed:** https://tokamak-eight.vercel.app/ (Vercel).
 
 ## Assets
 

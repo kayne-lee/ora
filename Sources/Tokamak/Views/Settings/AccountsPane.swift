@@ -10,6 +10,7 @@ struct AccountsPane: View {
     @State private var renamingID: UUID?
     @State private var renameText = ""
     @State private var isAdding = false
+    @FocusState private var renameFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -25,6 +26,7 @@ struct AccountsPane: View {
                 guard let id = ids.first, let account = accounts.accounts.first(where: { $0.id == id }) else { return }
                 renameText = account.label ?? ""
                 renamingID = id
+                Task { @MainActor in renameFocused = true }
             }
 
             HStack {
@@ -56,8 +58,15 @@ struct AccountsPane: View {
                 if renamingID == account.id {
                     TextField("Label", text: $renameText)
                         .textFieldStyle(.roundedBorder)
+                        .focused($renameFocused)
                         .onSubmit { commitRename(account.id) }
-                        .onExitCommand { renamingID = nil }
+                        .onExitCommand {
+                            renameText = account.label ?? ""
+                            renamingID = nil
+                        }
+                        .onChange(of: renameFocused) { _, focused in
+                            if !focused, let id = renamingID { commitRename(id) }
+                        }
                 } else {
                     Text(title(account, usage)).fontWeight(.semibold)
                 }

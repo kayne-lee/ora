@@ -82,7 +82,7 @@ private struct PopoverPreview: View {
     PopoverView(store: UsageStore(providers: [], accounts: [], cache: nil), onConnectAccount: {})
 }
 #Preview("Menu bar label") {
-    MenuBarLabelView(dashboard: PreviewFixtures.dashboard, showPercent: true).padding()
+    MenuBarLabelView(dashboard: PreviewFixtures.dashboard).padding()
 }
 #Preview("Settings · Light") {
     SettingsRootView(settings: TokamakSettings(), accounts: PreviewFixtures.accountStore(),

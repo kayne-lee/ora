@@ -3,7 +3,6 @@ import TokamakCore
 
 struct MenuBarLabelView: View {
     let dashboard: UsageDashboard
-    let showPercent: Bool
 
     // Template ring: macOS draws it white/black to match the menu bar, and the severity tint colors it.
     private static let icon: NSImage = {
@@ -22,12 +21,7 @@ struct MenuBarLabelView: View {
 
     var body: some View {
         let lowest = dashboard.lowestPercentLeft.map { Int($0) }
-        HStack(spacing: 4) {
-            Image(nsImage: Self.icon)
-            if showPercent, let lowest {
-                Text("\(lowest)%").monospacedDigit()
-            }
-        }
+        Image(nsImage: Self.icon)
         .foregroundStyle(tint)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(lowest.map { "Tokamak, lowest \($0) percent left" } ?? "Tokamak")

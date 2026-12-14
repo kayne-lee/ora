@@ -905,6 +905,97 @@ h1 {
   user-select: none;
 }
 
+.download-card {
+  min-width: 0;
+  background: var(--graphite);
+  border: 1px solid var(--graphite);
+  border-radius: 2px;
+  padding: 24px;
+  color: var(--dark-text);
+}
+
+.download-card .note-title {
+  color: var(--dark-muted);
+}
+
+.download-card .fine {
+  margin-top: 14px;
+  color: var(--dark-muted);
+}
+
+.download-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.download-name {
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.download-tag {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--dark-muted);
+  border: 1px solid #3a3a37;
+  padding: 4px 7px;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+
+.btn-download {
+  display: flex;
+  width: 100%;
+  margin-top: 18px;
+}
+
+.download-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 18px;
+  font-size: 12px;
+}
+
+.download-links a {
+  color: var(--dark-muted);
+  transition: color 0.15s ease;
+}
+
+.download-links a:hover {
+  color: var(--dark-text);
+}
+
+.source-block {
+  margin-top: 40px;
+}
+
+.source-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.source-head .note-title {
+  margin: 0;
+}
+
+.source-head .fine {
+  margin: 0;
+}
+
+.source-block .terminal {
+  max-width: 760px;
+}
+
 .install-notes {
   padding-top: 4px;
 }
@@ -970,7 +1061,8 @@ h1 {
 
 .footer-links {
   display: flex;
-  gap: 24px;
+  flex-wrap: wrap;
+  gap: 16px 24px;
   padding-top: 6px;
 }
 
@@ -1162,6 +1254,11 @@ h1 {
 
   .source-table tbody td:nth-of-type(2)::before {
     content: "Reads";
+  }
+
+  .source-head {
+    flex-direction: column;
+    gap: 4px;
   }
 
   .footer-main {

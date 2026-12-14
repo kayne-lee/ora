@@ -29,7 +29,15 @@ The OpenCode database and the CLI folders are opened read-only. Tokamak never re
 
 ## Install
 
-Requires **macOS 26** and the **Swift 6.2** toolchain. There is no notarized binary yet.
+### Download
+
+[Download Tokamak 0.1.0 for macOS](https://github.com/kayne-lee/tokamak/releases/download/v0.1.0/Tokamak.dmg) — universal (Apple silicon + Intel).
+
+The build is ad-hoc signed, not notarized. On first launch macOS may ask you to confirm; right-click the app and choose **Open**. The SHA-256 is in the [release notes](https://github.com/kayne-lee/tokamak/releases/tag/v0.1.0).
+
+### Build from source
+
+Requires **macOS 26** and the **Swift 6.2** toolchain.
 
 ```bash
 git clone https://github.com/kayne-lee/tokamak.git
@@ -38,7 +46,7 @@ cd tokamak
 open build/Tokamak.app
 ```
 
-`build-app.sh` ad-hoc signs the bundle. That is what lets macOS register the app for notifications on your Mac. It is not a substitute for notarization when distributing a binary to other people.
+`build-app.sh` ad-hoc signs the bundle. That is what lets macOS register the app for notifications on your Mac; it is not a substitute for notarization.
 
 After launch, click the ring in the menu bar, open **Settings → Accounts → + Add Account…**, and connect the login each CLI already has.
 

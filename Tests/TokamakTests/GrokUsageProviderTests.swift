@@ -73,7 +73,7 @@ struct GrokUsageProviderTests {
         var usage = await provider(result: { throw Boom() }).fetchUsage(for: account, now: Date())
         #expect(usage.status == .unavailable("Grok didn't respond"))
         usage = await provider(result: { (1, Data()) }).fetchUsage(for: account, now: Date())
-        #expect(usage.status == .unavailable("Grok usage failed"))
+        #expect(usage.status == .unavailable("Grok usage failed. Run grok to check your login."))
         usage = await provider(result: ok("nope")).fetchUsage(for: account, now: Date())
         #expect(usage.status == .unavailable("Unexpected response"))
     }

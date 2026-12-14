@@ -27,7 +27,7 @@ struct AgyUsageProviderTests {
         let usage = await run(Self.sample)
         #expect(usage.status == .ok)
         #expect(usage.windows.map(\.id) == ["gemini-weekly", "gemini-5h", "3p-5h"])
-        #expect(usage.windows.map(\.label) == ["Gemini · Weekly", "Gemini · 5-hour", "Claude and GPT · 5-hour"])
+        #expect(usage.windows.map(\.label) == ["Gemini · Wk", "Gemini · 5h", "Claude/GPT · 5h"])
         #expect(usage.windows.map(\.usedPercent) == [75, 50, 0])
         #expect(usage.windows.map(\.windowMinutes) == [10080, 300, 300])
         #expect(usage.windows[0].resetsAt == (try? Date("2026-12-20T15:14:49Z", strategy: .iso8601)))

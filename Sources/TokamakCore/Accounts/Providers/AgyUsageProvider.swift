@@ -65,8 +65,10 @@ public struct AgyUsageProvider: AccountUsageProvider {
         else { return nil }
         let weekly = bucket["window"] as? String == "weekly"
         let name = group.replacingOccurrences(of: " models", with: "", options: .caseInsensitive)
+        // Keep the label inside the popover's 86 pt label column.
+        let shortName = name == "Claude and GPT" ? "Claude/GPT" : name
         return RateLimitWindow(
-            id: id, label: "\(name) · \(weekly ? "Weekly" : "5-hour")",
+            id: id, label: "\(shortName) · \(weekly ? "Wk" : "5h")",
             usedPercent: ((1 - remaining) * 100 * 1e6).rounded() / 1e6,
             windowMinutes: weekly ? 10080 : 300,
             resetsAt: (bucket["reset_time"] as? String).flatMap { try? Date($0, strategy: .iso8601) })

@@ -39,7 +39,7 @@ public struct OpenCodeUsageProvider: AccountUsageProvider {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let output: (Data, HTTPURLResponse)
         do { output = try await http.send(request) } catch {
-            return result(.unavailable("Couldn't reach OpenCode"))
+            return result(.unavailable("Couldn't reach OpenCode. Check your connection."))
         }
         switch output.1.statusCode {
         case 200: break

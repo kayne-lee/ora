@@ -35,6 +35,7 @@ public struct OpenCodeUsageProvider: AccountUsageProvider {
             return result(.signInAgain(hint: "Run opencode to sign in"))
         }
         var request = URLRequest(url: baseURL)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let output: (Data, HTTPURLResponse)
         do { output = try await http.send(request) } catch {

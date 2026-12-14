@@ -5,6 +5,7 @@ struct AlertsPane: View {
     let settings: TokamakSettings
 
     @State private var permissionDenied = false
+    @State private var requestID = 0
 
     private var notificationsBinding: Binding<Bool> {
         Binding(
@@ -12,13 +13,14 @@ struct AlertsPane: View {
             set: { enabled in
                 settings.preferences.notificationsEnabled = enabled
                 permissionDenied = false
+                requestID += 1
+                let id = requestID
                 guard enabled else { return }
                 Task {
                     let granted = await NotificationDelivery.requestAuthorizationIfNeeded()
-                    if !granted {
-                        settings.preferences.notificationsEnabled = false
-                        permissionDenied = true
-                    }
+                    guard id == requestID, !granted else { return }
+                    settings.preferences.notificationsEnabled = false
+                    permissionDenied = true
                 }
             }
         )
@@ -33,7 +35,9 @@ struct AlertsPane: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 if permissionDenied {
-                    Text("Allow Tokamak in System Settings > Notifications to get alerts.")
+                    Text(Bundle.main.bundleIdentifier == nil
+                        ? "Notifications aren't available in this build."
+                        : "Allow Tokamak in System Settings > Notifications to get alerts.")
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
@@ -41,5 +45,15 @@ struct AlertsPane: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Alerts")
+        .onAppear {
+            guard settings.preferences.notificationsEnabled else { return }
+            Task {
+                let granted = await NotificationDelivery.requestAuthorizationIfNeeded()
+                if !granted {
+                    settings.preferences.notificationsEnabled = false
+                    permissionDenied = true
+                }
+            }
+        }
     }
 }

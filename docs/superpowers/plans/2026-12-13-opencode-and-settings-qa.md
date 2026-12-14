@@ -91,11 +91,11 @@ struct OpenCodeUsageProviderTests {
         #expect(usage.status == .ok)
         #expect(usage.windows == [
             RateLimitWindow(id: "rolling", label: "5-hour", usedPercent: 12, windowMinutes: 300,
-                            resetsAt: Date(timeIntervalSince1970: 1_797_223_116.084)),
+                            resetsAt: Date(timeIntervalSince1970: 1_797_238_716.084)),
             RateLimitWindow(id: "weekly", label: "Weekly", usedPercent: 34, windowMinutes: 10080,
-                            resetsAt: Date(timeIntervalSince1970: 1_797_840_000)),
+                            resetsAt: Date(timeIntervalSince1970: 1_797_811_200)),
             RateLimitWindow(id: "monthly", label: "Monthly", usedPercent: 56, windowMinutes: 43200,
-                            resetsAt: Date(timeIntervalSince1970: 1_799_054_510)),
+                            resetsAt: Date(timeIntervalSince1970: 1_799_898_710)),
         ])
         let request = try #require(seen.get())
         #expect(request.url?.absoluteString == "https://opencode.ai/zen/go/v1/usage")

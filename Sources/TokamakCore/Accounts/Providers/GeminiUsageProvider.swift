@@ -72,7 +72,7 @@ public struct GeminiUsageProvider: AccountUsageProvider {
     }
 
     private func post(_ method: String, token: String, body: [String: Any]) async throws -> (Data, Int) {
-        var request = URLRequest(url: URL(string: Self.base + method)!)
+        var request = URLRequest(url: URL(string: Self.base + method)!, timeoutInterval: 20)
         request.httpMethod = "POST"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

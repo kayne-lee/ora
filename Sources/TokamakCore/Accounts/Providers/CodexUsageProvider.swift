@@ -78,6 +78,7 @@ public struct CodexUsageProvider: AccountUsageProvider {
         switch seconds {
         case 18_000: return "5-hour"
         case 604_800: return "Weekly"
+        case let s where s >= 86_400 && s % 86_400 == 0: return "\(s / 86_400)-day"
         default: return "\(seconds / 3600)-hour"
         }
     }
@@ -105,7 +106,7 @@ public struct CodexUsageProvider: AccountUsageProvider {
         }
         guard let auth = readAuth(dir) else { return result(Self.signIn) }
 
-        var request = URLRequest(url: Self.usageURL)
+        var request = URLRequest(url: Self.usageURL, timeoutInterval: 20)
         request.setValue("Bearer \(auth.accessToken)", forHTTPHeaderField: "Authorization")
         if let id = auth.accountID { request.setValue(id, forHTTPHeaderField: "ChatGPT-Account-Id") }
 
@@ -133,6 +134,10 @@ public struct CodexUsageProvider: AccountUsageProvider {
         let usage = await source.load(since: now.addingTimeInterval(-7 * 86_400), now: now)
         return usage.rateLimits.isEmpty
             ? result(.unavailable("Couldn't reach Codex"), email, nil, [])
-            : result(.ok, email, nil, usage.rateLimits)
+            : result(.ok, email, nil, usage.rateLimits.map {
+                var window = $0
+                window.label = Self.label(seconds: $0.windowMinutes * 60)
+                return window
+            })
     }
 }

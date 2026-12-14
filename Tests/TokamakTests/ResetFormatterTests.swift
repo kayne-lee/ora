@@ -34,6 +34,8 @@ struct ResetFormatterTests {
 
     @Test func monthDayWhenOverAWeek() {
         #expect(text(9 * 86400) == "Dec 22")
+        // 6.5 days out lands on the same weekday as today, so a weekday would be ambiguous.
+        #expect(text(6.5 * 86400) == "Dec 20")
     }
 
     @Test func pastIsNil() {

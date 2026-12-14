@@ -71,7 +71,7 @@ private struct WindowRow: View {
         HStack(spacing: 8) {
             Text(window.label)
                 .foregroundStyle(.secondary)
-                .frame(width: 52, alignment: .leading)
+                .lineLimit(1).fixedSize().frame(minWidth: 52, alignment: .leading)
             ProgressView(value: left, total: 100)
                 .tint(tint)
             let resetText = Text(reset.map { " · \($0)" } ?? "").foregroundStyle(.secondary)

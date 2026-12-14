@@ -89,6 +89,7 @@ public actor ThresholdNotifier {
 
         var emitted: [ThresholdAlert] = []
         for usage in dashboard.accounts {
+            guard usage.status == .ok else { continue } // a failed fetch keeps the alert state
             guard let window = usage.windows.max(by: { $0.usedPercent < $1.usedPercent }) else {
                 lastNotifiedSeverity.removeValue(forKey: usage.id)
                 continue

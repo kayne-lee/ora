@@ -74,6 +74,8 @@ struct CodexUsageProviderTests {
         let b = #"{"plan_type":"pro","rate_limit":{"primary_window":{"used_percent":5,"limit_window_seconds":7200,"reset_at":1},"secondary_window":null}}"#
         let usage = await Self.fetch(dir) { _ in (200, Data(b.utf8)) }
         #expect(usage.windows.map(\.label) == ["2-hour"])
+        let month = #"{"rate_limit":{"primary_window":{"used_percent":5,"limit_window_seconds":2592000,"reset_at":1}}}"#
+        #expect(await Self.fetch(dir) { _ in (200, Data(month.utf8)) }.windows.map(\.label) == ["30-day"])
     }
 
     @Test("Missing auth.json or access_token asks to sign in")
@@ -103,6 +105,7 @@ struct CodexUsageProviderTests {
         let a = await Self.fetch(withLogs, down)
         #expect(a.status == .ok)
         #expect(a.windows.map(\.usedPercent) == [28, 9])
+        #expect(a.windows.map(\.label) == ["5-hour", "Weekly"])
         #expect(await Self.fetch(noLogs, down).status == .unavailable("Couldn't reach Codex"))
     }
 

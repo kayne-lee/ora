@@ -38,6 +38,15 @@ struct ThresholdNotifierTests {
         #expect(await collector.alerts.count == 3)
     }
 
+    @Test func nonOKPassKeepsAlertState() async {
+        let notifier = ThresholdNotifier { _ in }
+        let account = ConnectedAccount(service: .claude)
+        #expect(await notifier.evaluate(dashboard(account, used: 88)).count == 1)
+        let down = UsageDashboard(accounts: [AccountUsage(account: account, status: .unavailable("down"))])
+        #expect(await notifier.evaluate(down).isEmpty)
+        #expect(await notifier.evaluate(dashboard(account, used: 88)).isEmpty)
+    }
+
     @Test func accountsTrackedIndependentlyAndDisabledIsSilent() async {
         let notifier = ThresholdNotifier { _ in }
         let a = ConnectedAccount(service: .claude)

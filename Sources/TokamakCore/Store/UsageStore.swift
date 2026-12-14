@@ -108,7 +108,7 @@ public final class UsageStore {
         while let passNow = nextNow, !Task.isCancelled {
             nextNow = nil
             let passAccounts = accounts
-            let previous = Dictionary(uniqueKeysWithValues: dashboard.accounts.map { ($0.id, $0) })
+            let previous = Dictionary(dashboard.accounts.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })
             let skipped = passAccounts.compactMap { account -> AccountUsage? in
                 guard let at = rateLimitedAt[account.id], passNow.timeIntervalSince(at) < rateLimitBackoff else { return nil }
                 return previous[account.id]

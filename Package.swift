@@ -25,7 +25,10 @@ let package = Package(
         .executableTarget(
             name: "Tokamak",
             dependencies: ["TokamakCore"],
-            path: "Sources/Tokamak"
+            path: "Sources/Tokamak",
+            resources: [
+                .process("Resources")
+            ]
         ),
         .testTarget(
             name: "TokamakTests",

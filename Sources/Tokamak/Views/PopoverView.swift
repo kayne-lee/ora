@@ -50,7 +50,7 @@ struct PopoverView: View {
     private var emptyCard: some View {
         VStack(spacing: 8) {
             Text("Connect your first account").font(.headline)
-            Text("Tokamak reads the login your Claude, Codex, Gemini or Grok CLI already saved.")
+            Text("Tokamak reads the login your Claude, Codex, Antigravity or Grok CLI already saved.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

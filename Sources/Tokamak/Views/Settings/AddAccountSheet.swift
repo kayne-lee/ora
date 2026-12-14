@@ -139,7 +139,7 @@ struct AddAccountSheet: View {
         switch service {
         case .claude: return "Pro / Max via Claude Code"
         case .codex: return "ChatGPT plan via Codex CLI"
-        case .gemini: return "Google account via Gemini CLI"
+        case .gemini: return "Google account via Antigravity CLI (agy)"
         case .grok: return "xAI account via Grok CLI"
         }
     }

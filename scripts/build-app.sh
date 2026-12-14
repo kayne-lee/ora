@@ -38,6 +38,7 @@ cp "$EXECUTABLE" "$MACOS_DIR/$APP_NAME"
 chmod +x "$MACOS_DIR/$APP_NAME"
 
 cp "$INFO_PLIST" "$CONTENTS_DIR/Info.plist"
+cp "$ROOT_DIR/Packaging/AppIcon.icns" "$RESOURCES_DIR/"
 printf 'APPL????' > "$CONTENTS_DIR/PkgInfo"
 
 # Copy any non-test SwiftPM resource bundles emitted alongside the executable

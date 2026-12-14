@@ -15,26 +15,68 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+/// Keeps the store in step with the connected accounts; lives in the always-present menu bar label.
+private struct MenuBarLabelHost: View {
+    let store: UsageStore
+    let accounts: AccountStore
+
+    var body: some View {
+        MenuBarLabelView(dashboard: store.dashboard, showPercent: store.showPercentInMenuBar)
+            .onChange(of: accounts.accounts) { _, new in store.updateAccounts(new) }
+    }
+}
+
+private struct PopoverHost: View {
+    let store: UsageStore
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        PopoverView(store: store, onConnectAccount: {
+            NSApp.activate()
+            openSettings()
+        })
+    }
+}
+
 @main
 struct TokamakApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var store: UsageStore
     @State private var settings: TokamakSettings
-    @State private var accounts = AccountStore()
+    @State private var accounts: AccountStore
+    private let providers: [any AccountUsageProvider]
 
     init() {
+        let providers: [any AccountUsageProvider] = [
+            ClaudeUsageProvider(), CodexUsageProvider(), GeminiUsageProvider(), GrokUsageProvider(),
+        ]
         let settings = TokamakSettings()
-        let store = UsageStore(providers: [], accounts: [])
+        let accounts = AccountStore()
+        let store = UsageStore(providers: providers, accounts: accounts.accounts)
         Self.applyDisplayPreferences(settings.preferences, to: store)
 
+        let notifier = ThresholdNotifier()
+        store.onDashboardUpdated = { dashboard in
+            Task { @MainActor in
+                await notifier.evaluate(dashboard, enabled: settings.preferences.notificationsEnabled)
+            }
+        }
+
         store.start()
+        Task { @MainActor in
+            await runFirstLaunchDiscovery(store: accounts, providers: providers)
+            store.updateAccounts(accounts.accounts)
+        }
+
+        self.providers = providers
         _store = State(initialValue: store)
         _settings = State(initialValue: settings)
+        _accounts = State(initialValue: accounts)
     }
 
     var body: some Scene {
         MenuBarExtra {
-            PopoverView(store: store, onConnectAccount: {})
+            PopoverHost(store: store)
                 .onAppear {
                     let activeStore = store
                     appDelegate.onTerminate = { [weak activeStore] in
@@ -42,12 +84,12 @@ struct TokamakApp: App {
                     }
                 }
         } label: {
-            Text("Tokamak")
+            MenuBarLabelHost(store: store, accounts: accounts)
         }
         .menuBarExtraStyle(.window)
 
         Settings {
-            SettingsRootView(settings: settings, accounts: accounts, providers: [])
+            SettingsRootView(settings: settings, accounts: accounts, providers: providers, dashboard: store.dashboard)
                 .onChange(of: settings.preferences) { _, new in
                     Self.applyDisplayPreferences(new, to: store)
                 }

@@ -2,7 +2,7 @@ import Foundation
 import UserNotifications
 
 public struct ThresholdAlert: Sendable, Equatable {
-    public let agent: AgentKind
+    public let accountID: UUID
     public let severity: LimitSeverity
     public let usedPercent: Double
     public let windowLabel: String
@@ -10,14 +10,14 @@ public struct ThresholdAlert: Sendable, Equatable {
     public let body: String
 
     public init(
-        agent: AgentKind,
+        accountID: UUID,
         severity: LimitSeverity,
         usedPercent: Double,
         windowLabel: String,
         title: String,
         body: String
     ) {
-        self.agent = agent
+        self.accountID = accountID
         self.severity = severity
         self.usedPercent = usedPercent
         self.windowLabel = windowLabel
@@ -49,7 +49,7 @@ public enum NotificationDelivery {
         content.body = alert.body
         content.sound = alert.severity == .critical ? .default : nil
 
-        let identifier = "tokamak.threshold.\(alert.agent.rawValue).\(alert.severity.rawValue)"
+        let identifier = "tokamak.threshold.\(alert.accountID.uuidString).\(alert.severity.rawValue)"
         let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
         try? await center.add(request)
     }
@@ -72,51 +72,40 @@ public enum NotificationDelivery {
 
 public actor ThresholdNotifier {
     private let deliver: NotificationDelivery.Handler
-    private var lastNotifiedSeverity: [AgentKind: LimitSeverity] = [:]
+    private var lastNotifiedSeverity: [UUID: LimitSeverity] = [:]
 
     public init(deliver: @escaping NotificationDelivery.Handler = NotificationDelivery.systemCenter) {
         self.deliver = deliver
     }
 
     @discardableResult
-    public func evaluate(_ snapshot: UsageSnapshot, enabled: Bool = true) async -> [ThresholdAlert] {
+    public func evaluate(_ dashboard: UsageDashboard, enabled: Bool = true) async -> [ThresholdAlert] {
         guard enabled else { return [] }
 
-        let visibleByAgent = Dictionary(
-            uniqueKeysWithValues: snapshot.visibleAgents.map { ($0.agent, $0) }
-        )
-
-        // Reset any tracked agents no longer present among visible agents.
-        for trackedAgent in Array(lastNotifiedSeverity.keys) where visibleByAgent[trackedAgent] == nil {
-            lastNotifiedSeverity.removeValue(forKey: trackedAgent)
+        let present = Set(dashboard.accounts.map(\.id))
+        for tracked in Array(lastNotifiedSeverity.keys) where !present.contains(tracked) {
+            lastNotifiedSeverity.removeValue(forKey: tracked)
         }
 
         var emitted: [ThresholdAlert] = []
-
-        for usage in snapshot.visibleAgents {
-            guard let highestWindow = usage.rateLimits.max(by: { $0.usedPercent < $1.usedPercent }) else {
-                lastNotifiedSeverity.removeValue(forKey: usage.agent)
+        for usage in dashboard.accounts {
+            guard let window = usage.windows.max(by: { $0.usedPercent < $1.usedPercent }) else {
+                lastNotifiedSeverity.removeValue(forKey: usage.id)
                 continue
             }
 
-            let currentSeverity = LimitSeverity.from(usedPercent: highestWindow.usedPercent)
-            let previousSeverity = lastNotifiedSeverity[usage.agent] ?? .normal
-
-            if currentSeverity == .normal {
-                lastNotifiedSeverity.removeValue(forKey: usage.agent)
+            let current = LimitSeverity.from(usedPercent: window.usedPercent)
+            if current == .normal {
+                lastNotifiedSeverity.removeValue(forKey: usage.id)
                 continue
             }
+            guard current > (lastNotifiedSeverity[usage.id] ?? .normal) else { continue }
 
-            guard currentSeverity > previousSeverity else {
-                continue
-            }
-
-            lastNotifiedSeverity[usage.agent] = currentSeverity
-            let alert = makeAlert(agent: usage.agent, window: highestWindow, severity: currentSeverity)
+            lastNotifiedSeverity[usage.id] = current
+            let alert = makeAlert(usage: usage, window: window, severity: current)
             emitted.append(alert)
             await deliver(alert)
         }
-
         return emitted
     }
 
@@ -124,34 +113,18 @@ public actor ThresholdNotifier {
         lastNotifiedSeverity.removeAll()
     }
 
-    public func reset(agent: AgentKind) {
-        lastNotifiedSeverity.removeValue(forKey: agent)
-    }
-
-    private func makeAlert(
-        agent: AgentKind,
-        window: RateLimitWindow,
-        severity: LimitSeverity
-    ) -> ThresholdAlert {
-        let percentText = "\(Int(window.usedPercent.rounded()))%"
-        let title: String
-        switch severity {
-        case .critical:
-            title = "\(agent.displayName) rate limit critical"
-        case .warning:
-            title = "\(agent.displayName) approaching rate limit"
-        case .normal:
-            title = "\(agent.displayName) usage update"
-        }
-
-        let body = "\(agent.displayName) reached \(percentText) of its \(window.label) limit."
+    private func makeAlert(usage: AccountUsage, window: RateLimitWindow, severity: LimitSeverity) -> ThresholdAlert {
+        let service = usage.account.service.displayName
+        let who = [usage.account.label, usage.email].lazy.compactMap { $0 }.first { !$0.isEmpty }
+        let name = who.map { "\(service) · \($0)" } ?? service
+        let left = Int((100 - window.usedPercent).rounded())
         return ThresholdAlert(
-            agent: agent,
+            accountID: usage.id,
             severity: severity,
             usedPercent: window.usedPercent,
             windowLabel: window.label,
-            title: title,
-            body: body
+            title: "\(name): \(left)% left",
+            body: "\(name) has used \(Int(window.usedPercent.rounded()))% of its \(window.label) limit."
         )
     }
 }

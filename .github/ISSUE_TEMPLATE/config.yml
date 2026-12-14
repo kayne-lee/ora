@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and setup help
+    url: https://github.com/kayne-lee/tokamak/discussions
+    about: Ask in Discussions instead of opening an issue.
+  - name: Report a security issue
+    url: https://github.com/kayne-lee/tokamak/security/advisories/new
+    about: Report vulnerabilities privately. Do not open a public issue.

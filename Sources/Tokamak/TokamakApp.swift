@@ -20,6 +20,7 @@ struct TokamakApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var store: UsageStore
     @State private var settings: TokamakSettings
+    @State private var accounts = AccountStore()
 
     init() {
         let settings = TokamakSettings()
@@ -33,7 +34,7 @@ struct TokamakApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            PopoverView(store: store)
+            PopoverView(store: store, onConnectAccount: {})
                 .onAppear {
                     let activeStore = store
                     appDelegate.onTerminate = { [weak activeStore] in
@@ -46,7 +47,7 @@ struct TokamakApp: App {
         .menuBarExtraStyle(.window)
 
         Settings {
-            SettingsView(settings: settings)
+            SettingsRootView(settings: settings, accounts: accounts, providers: [])
                 .onChange(of: settings.preferences) { _, new in
                     Self.applyDisplayPreferences(new, to: store)
                 }

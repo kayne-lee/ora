@@ -31,9 +31,9 @@ The OpenCode database and the CLI folders are opened read-only. Tokamak never re
 
 ### Download
 
-[Download Tokamak 0.1.0 for macOS](https://github.com/kayne-lee/tokamak/releases/download/v0.1.0/Tokamak.dmg) — universal (Apple silicon + Intel).
+[Download Tokamak 0.1.1 for macOS](https://github.com/kayne-lee/tokamak/releases/download/v0.1.1/Tokamak.dmg) — universal (Apple silicon + Intel).
 
-The build is ad-hoc signed, not notarized. On first launch macOS may ask you to confirm; right-click the app and choose **Open**. The SHA-256 is in the [release notes](https://github.com/kayne-lee/tokamak/releases/tag/v0.1.0).
+The build is ad-hoc signed, not notarized. On first launch macOS may ask you to confirm; right-click the app and choose **Open**. The SHA-256 is in the [release notes](https://github.com/kayne-lee/tokamak/releases/tag/v0.1.1).
 
 ### Build from source
 

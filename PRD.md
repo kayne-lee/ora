@@ -2,7 +2,7 @@
 
 > A tokamak contains a fusion reaction. Tokamak contains your token burn.
 
-**One line:** A native macOS menu bar app that shows how much you've used each AI coding agent (Claude Code, Codex, Gemini CLI), and how close you are to its rate limits, with one click.
+**One line:** A native macOS menu bar app that shows how much you've used each AI coding agent (Claude Code, Codex, Antigravity, Grok, OpenCode), and how close you are to its rate limits, with one click.
 
 **Status:** Draft v1 · 2026-12-13 · Owner: Kayne
 
@@ -37,6 +37,7 @@ Just you to start: a developer running Claude Code, Codex and Gemini CLI on one 
 | **Claude Code** | `~/.claude/projects/**/*.jsonl` | Per message: `message.model`, `message.usage` (`input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`), `timestamp`. Group by project folder. |
 | **Codex CLI** | `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` | `event_msg` → `token_count` events, including **`rate_limits.primary/secondary.used_percent`**, `window_minutes` and `resets_at`. This gives real limit gauges. |
 | **Gemini CLI** | `~/.gemini/tmp/<hash>/chats/*` | Session chats. Token fields still need checking (open question). |
+| **OpenCode** | `~/.local/share/opencode/opencode.db` | OAuth login in `credential`; `GET https://opencode.ai/zen/go/v1/usage` gives rolling, weekly and monthly `percent` + `resetsAt`. Read-only. |
 
 **Rule:** read-only. Tokamak never writes to these folders.
 
@@ -46,7 +47,7 @@ Just you to start: a developer running Claude Code, Codex and Gemini CLI on one 
 
 ### 5.1 Menu bar icon
 - A monochrome SF Symbol-style template image (a ring or torus glyph) that adapts to light and dark menu bars.
-- Optional text next to it: the highest limit % of any agent (e.g. `62%`). Toggle in Settings.
+- No text next to it. The ring alone shows the highest limit; the tint carries severity.
 - Tints amber at ≥ 80% and red at ≥ 95% of any limit. This is the only color in the menu bar.
 
 ### 5.2 Popover (click the icon)
@@ -77,7 +78,7 @@ Just you to start: a developer running Claude Code, Codex and Gemini CLI on one 
 - Tokens shown with compact formatting (`1.2M`). Monospaced digits so numbers don't jiggle.
 
 ### 5.3 Settings window (SwiftUI `Settings` scene, tabbed like System Settings)
-- **General:** Launch at login (`SMAppService`), show % in menu bar, refresh interval
+- **General:** Launch at login (`SMAppService`), refresh interval
 - **Agents:** turn each one on or off, set a custom log path, set your Claude 5h token limit
 - **About:** version, GitHub link
 

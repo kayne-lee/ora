@@ -41,7 +41,7 @@ public struct GrokUsageProvider: AccountUsageProvider {
         guard let binary = CLIRunner.locate(candidateBinaries, fileExists: fileExists) else { return result(.unavailable("Grok CLI not found")) }
         let output: (status: Int32, stdout: Data)
         do { output = try await runCommand(binary, ["usage", "--json"], 15) } catch { return result(.unavailable("Grok didn't respond")) }
-        guard output.status == 0 else { return result(.unavailable("Grok usage failed. Run grok to check your login.")) }
+        guard output.status == 0 else { return result(.unavailable("Grok usage failed. Run grok usage to check.")) }
         guard let json = try? JSONSerialization.jsonObject(with: output.stdout) as? [String: Any],
               let status = json["status"] as? String else { return result(.unavailable("Unexpected response")) }
         guard status == "ok" else {

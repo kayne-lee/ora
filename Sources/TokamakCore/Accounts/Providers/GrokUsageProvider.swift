@@ -72,25 +72,29 @@ public struct GrokUsageProvider: AccountUsageProvider {
         process.standardError = FileHandle.nullDevice
         process.standardInput = FileHandle.nullDevice
 
-        let timedOut = TimeoutFlag()
+        let gate = Gate()
         return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<(status: Int32, stdout: Data), Error>) in
             do { try process.run() } catch { cont.resume(throwing: error); return }
+            // Whoever wins the gate resumes the continuation, so it fires exactly once even if EOF never comes.
             DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
-                if process.isRunning { timedOut.set(); process.terminate() }
+                guard gate.claim() else { return }
+                cont.resume(throwing: TimedOut())
+                process.terminate()
+                DispatchQueue.global().asyncAfter(deadline: .now() + 1) {
+                    if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+                }
             }
             DispatchQueue.global().async {
                 let data = pipe.fileHandleForReading.readDataToEndOfFile()
                 process.waitUntilExit()
-                if timedOut.value { cont.resume(throwing: TimedOut()) }
-                else { cont.resume(returning: (process.terminationStatus, data)) }
+                if gate.claim() { cont.resume(returning: (process.terminationStatus, data)) }
             }
         }
     }
 }
 
-private final class TimeoutFlag: @unchecked Sendable {
+private final class Gate: @unchecked Sendable {
     private let lock = NSLock()
-    private var flag = false
-    func set() { lock.lock(); flag = true; lock.unlock() }
-    var value: Bool { lock.lock(); defer { lock.unlock() }; return flag }
+    private var claimed = false
+    func claim() -> Bool { lock.lock(); defer { lock.unlock() }; if claimed { return false }; claimed = true; return true }
 }

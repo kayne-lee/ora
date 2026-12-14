@@ -5,28 +5,27 @@ import Testing
 @MainActor
 @Suite("AccountStore")
 struct AccountStoreTests {
-    private func makeDefaults() -> UserDefaults {
-        let suite = "tokamak.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
-        return defaults
-    }
-
     @Test func addsAndPersists() {
-        let defaults = makeDefaults()
+        let test = TestDefaults()
+        defer { test.remove() }
+        let defaults = test.defaults
         let store = AccountStore(userDefaults: defaults)
         #expect(store.add(ConnectedAccount(service: .claude)))
         #expect(AccountStore(userDefaults: defaults).accounts.count == 1)
     }
 
     @Test func refusesDuplicateLogin() {
-        let store = AccountStore(userDefaults: makeDefaults())
+        let test = TestDefaults()
+        defer { test.remove() }
+        let store = AccountStore(userDefaults: test.defaults)
         #expect(store.add(ConnectedAccount(service: .claude, configDirectory: nil)))
         #expect(!store.add(ConnectedAccount(service: .claude, configDirectory: "~/.claude")))
     }
 
     @Test func allowsSecondFolder() {
-        let store = AccountStore(userDefaults: makeDefaults())
+        let test = TestDefaults()
+        defer { test.remove() }
+        let store = AccountStore(userDefaults: test.defaults)
         #expect(store.add(ConnectedAccount(service: .claude, configDirectory: nil)))
         #expect(store.add(ConnectedAccount(service: .claude, configDirectory: "/tmp/claude-work")))
         #expect(store.accounts.count == 2)

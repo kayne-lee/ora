@@ -9,9 +9,9 @@ struct SettingsTests {
     @Test("TokamakSettings persists preferences in isolated UserDefaults and clamps invalid bounds")
     @MainActor
     func settingsPersistenceAndClamping() {
-        let suiteName = "tokamak.tests.settings.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let test = TestDefaults()
+        defer { test.remove() }
+        let defaults = test.defaults
 
         let settings = TokamakSettings(userDefaults: defaults)
         #expect(settings.preferences.showPercentInMenuBar == true)
@@ -38,9 +38,9 @@ struct SettingsTests {
     @Test("TokamakSettings launchAtLogin handles unpackaged execution without crashing")
     @MainActor
     func launchAtLoginDoesNotCrashUnpackaged() {
-        let suiteName = "tokamak.tests.launch.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let test = TestDefaults()
+        defer { test.remove() }
+        let defaults = test.defaults
 
         let settings = TokamakSettings(userDefaults: defaults)
         let initial = settings.launchAtLogin

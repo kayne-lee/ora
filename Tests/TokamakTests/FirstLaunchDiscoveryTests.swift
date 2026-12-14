@@ -12,15 +12,10 @@ private struct StubProvider: AccountUsageProvider {
 @MainActor
 @Suite("FirstLaunchDiscovery")
 struct FirstLaunchDiscoveryTests {
-    private func makeStore() -> AccountStore {
-        let suite = "tokamak.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
-        return AccountStore(userDefaults: defaults)
-    }
-
     @Test func addsOneAccountPerLoggedInProviderOnce() async {
-        let store = makeStore()
+        let test = TestDefaults()
+        defer { test.remove() }
+        let store = AccountStore(userDefaults: test.defaults)
         let providers: [any AccountUsageProvider] = [
             StubProvider(service: .claude, login: DiscoveredLogin()),
             StubProvider(service: .codex, login: nil),

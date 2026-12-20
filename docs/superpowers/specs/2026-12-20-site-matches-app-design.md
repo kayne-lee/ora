@@ -45,7 +45,7 @@ A percentage doesn't say whether you can finish the task in front of you. A run-
 
 - **Pace:** average since the window started: `usedPercent / (now - (resetsAt - windowMinutes))`. No stored history, works right after launch.
 - **When:** only when the projected run-out comes before the window resets.
-- **Where:** replaces the reset text in the row, in the row's tint: `62% left · out ~3:40 PM`. Same row height.
+- **Where:** rows show only `86% left`. Hovering a row swaps that text for `Resets 1h 20m · out ~3:16 AM`; the forecast is orange, or red when the row is critical. (Revised after the first build had too much text.)
 - **Alerts:** none; popover only.
 
 ## Builder's calls

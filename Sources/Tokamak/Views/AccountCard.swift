@@ -56,6 +56,8 @@ private struct WindowRow: View {
     let window: RateLimitWindow
     let now: Date
 
+    @State private var isHovering = false
+
     private var left: Double { 100 - window.usedPercent }
 
     private var tint: Color {
@@ -67,8 +69,9 @@ private struct WindowRow: View {
     }
 
     var body: some View {
-        let runOut = window.projectedRunOut(now: now)
         let reset = ResetFormatter.text(resetsAt: window.resetsAt, now: now, calendar: .current)
+        let runOut = window.projectedRunOut(now: now).map { ResetFormatter.clockText(at: $0, now: now, calendar: .current) }
+        let percentText = "\(Int(left))% left"
         HStack(spacing: 8) {
             Text(window.label)
                 .foregroundStyle(.secondary)
@@ -78,15 +81,27 @@ private struct WindowRow: View {
                 .help(window.label)
             ProgressView(value: left, total: 100)
                 .tint(tint)
-            // On track to run out before the reset: show when, in the row's tint, instead of the reset.
-            let resetText = runOut.map {
-                Text(" · out ~\(ResetFormatter.clockText(at: $0, now: now, calendar: .current))").foregroundStyle(tint)
-            } ?? Text(reset.map { " · \($0)" } ?? "").foregroundStyle(.secondary)
-            Text("\(Text("\(Int(left))% left").fontWeight(.semibold))\(resetText)")
-                .monospacedDigit()
+            // At rest only % left; hovering swaps in the reset time and, if it runs out first, when.
+            if isHovering, reset != nil || runOut != nil {
+                let resetText = Text(reset.map { "Resets \($0)" } ?? "").foregroundStyle(.secondary)
+                let separator = Text(reset != nil && runOut != nil ? " · " : "").foregroundStyle(.secondary)
+                let runOutText = Text(runOut.map { "out ~\($0)" } ?? "")
+                    .foregroundStyle(window.severity == .critical ? .red : .orange)
+                Text("\(resetText)\(separator)\(runOutText)")
+                    .lineLimit(1)
+                    .monospacedDigit()
+            } else {
+                Text(percentText).fontWeight(.semibold).monospacedDigit()
+            }
         }
         .font(.caption)
-        .accessibilityElement(children: .combine)
+        .contentShape(Rectangle())
+        .onHover { isHovering = $0 }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            [window.label, percentText, reset.map { "resets \($0)" }, runOut.map { "runs out around \($0)" }]
+                .compactMap { $0 }.joined(separator: ", ")
+        )
     }
 }
 

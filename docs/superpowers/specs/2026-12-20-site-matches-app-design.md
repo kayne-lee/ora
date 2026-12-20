@@ -45,7 +45,7 @@ A percentage doesn't say whether you can finish the task in front of you. A run-
 
 - **Pace:** average since the window started: `usedPercent / (now - (resetsAt - windowMinutes))`. No stored history, works right after launch.
 - **When:** only when the projected run-out comes before the window resets.
-- **Where:** rows show only `86% left`. Hovering a row swaps that text for `Resets 1h 20m · out ~3:16 AM`; the forecast is orange, or red when the row is critical. (Revised after the first build had too much text.)
+- **Where:** rows show only `86% left`. Hovering a row swaps that text for `Resets 1h 20m · out ~3:16 AM`; the forecast is orange, or red when the row is critical. (Revised after the first build had too much text.) On hover the text replaces both the bar and `% left` so it is never truncated; label (92 pt) and value (60 pt) columns are fixed so bars line up across rows.
 - **Alerts:** none; popover only.
 
 ## Builder's calls

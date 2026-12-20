@@ -72,27 +72,40 @@ private struct WindowRow: View {
         let reset = ResetFormatter.text(resetsAt: window.resetsAt, now: now, calendar: .current)
         let runOut = window.projectedRunOut(now: now).map { ResetFormatter.clockText(at: $0, now: now, calendar: .current) }
         let percentText = "\(Int(left))% left"
+        let hasDetail = reset != nil || runOut != nil
         HStack(spacing: 8) {
+            // Fixed label and value columns so every row's bar starts and ends at the same x.
             Text(window.label)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.tail)
-                .frame(minWidth: 52, maxWidth: 100, alignment: .leading)
+                .frame(width: 92, alignment: .leading)
                 .help(window.label)
-            ProgressView(value: left, total: 100)
-                .tint(tint)
-            // At rest only % left; hovering swaps in the reset time and, if it runs out first, when.
-            if isHovering, reset != nil || runOut != nil {
-                let resetText = Text(reset.map { "Resets \($0)" } ?? "").foregroundStyle(.secondary)
-                let separator = Text(reset != nil && runOut != nil ? " · " : "").foregroundStyle(.secondary)
-                let runOutText = Text(runOut.map { "out ~\($0)" } ?? "")
-                    .foregroundStyle(window.severity == .critical ? .red : .orange)
-                Text("\(resetText)\(separator)\(runOutText)")
-                    .lineLimit(1)
-                    .monospacedDigit()
-            } else {
-                Text(percentText).fontWeight(.semibold).monospacedDigit()
+            // At rest: bar and % left. Hovering swaps both for the reset and forecast, using their whole width.
+            ZStack(alignment: .leading) {
+                HStack(spacing: 8) {
+                    ProgressView(value: left, total: 100)
+                        .tint(tint)
+                    Text(percentText)
+                        .fontWeight(.semibold)
+                        .monospacedDigit()
+                        .frame(width: 60, alignment: .trailing)
+                }
+                .opacity(isHovering && hasDetail ? 0 : 1)
+                if hasDetail {
+                    let resetText = Text(reset.map { "Resets \($0)" } ?? "").foregroundStyle(.secondary)
+                    let separator = Text(reset != nil && runOut != nil ? " · " : "").foregroundStyle(.secondary)
+                    let runOutText = Text(runOut.map { "out ~\($0)" } ?? "")
+                        .foregroundStyle(window.severity == .critical ? .red : .orange)
+                    Text("\(resetText)\(separator)\(runOutText)")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .monospacedDigit()
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .opacity(isHovering ? 1 : 0)
+                }
             }
+            .animation(.easeOut(duration: 0.12), value: isHovering)
         }
         .font(.caption)
         .contentShape(Rectangle())

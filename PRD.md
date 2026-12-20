@@ -1,6 +1,6 @@
 # Ora PRD
 
-> A ora contains a fusion reaction. Ora contains your token burn.
+> Ora shows how much of each AI agent limit you have left.
 
 **One line:** A native macOS menu bar app that shows how much you've used each AI coding agent (Claude Code, Codex, Antigravity, Grok, OpenCode), and how close you are to its rate limits, with one click.
 

@@ -20,7 +20,7 @@ open http://localhost:4173/demo.html
 - The page links to the repo, releases, Discussions, issues, contributing, security, and the MIT license.
 - Copy describes only what the app does today: its providers, sources, and menu bar behavior.
 - There is no analytics; the only script is the local `app.js`.
-- Deployed on Vercel at https://tokamak-eight.vercel.app/.
+- Deployed on Vercel at https://ora-mac.vercel.app/.
 
 ## Assets
 

@@ -1,5 +1,5 @@
 // Draws the Tokamak icon: a glowing plasma torus wrapped in magnet coils.
-// Usage: swift scripts/make-icon.swift <out-dir>  -> icon_1024.png (app tile) and menubar.png / menubar@2x.png (black template ring)
+// Usage: swift scripts/make-icon.swift <out-dir>  -> icon_1024.png (app tile) and menubar.png / menubar@2x.png (black template ring, same as the website)
 import AppKit
 
 func color(_ hex: UInt32, _ a: CGFloat = 1) -> CGColor {
@@ -56,8 +56,10 @@ func render(size: Int, tile: Bool, to url: URL) {
     }
 
     if !tile {
-        // Menu bar template: a solid black ring; macOS recolors it (only alpha matters).
-        ctx.setLineWidth(thick); ctx.setStrokeColor(color(0x000000)); ctx.strokeEllipse(in: ring)
+        // Menu bar template: the website's flat ring (r 6.5, stroke 2 on an 18 grid); macOS recolors it (only alpha matters).
+        let r = s * 6.5 / 18
+        ctx.setLineWidth(s * 2 / 18); ctx.setStrokeColor(color(0x000000))
+        ctx.strokeEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
         let rep = NSBitmapImageRep(cgImage: ctx.makeImage()!)
         try! rep.representation(using: .png, properties: [:])!.write(to: url)
         return

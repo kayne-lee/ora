@@ -6,6 +6,7 @@ import OraCore
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var onTerminate: (() -> Void)?
+    var onReopen: (() -> Void)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApplication.shared.setActivationPolicy(.accessory)
@@ -13,6 +14,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if Bundle.main.bundlePath.hasPrefix("/Applications/"), SMAppService.mainApp.status != .enabled {
             try? SMAppService.mainApp.register()
         }
+    }
+
+    // Opening Ora again from Launchpad, Spotlight or Finder while it runs: show Settings, since there is no window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        onReopen?()
+        return true
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -24,10 +31,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 private struct MenuBarLabelHost: View {
     let store: UsageStore
     let accounts: AccountStore
+    let appDelegate: AppDelegate
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         MenuBarLabelView(dashboard: store.dashboard)
             .onChange(of: accounts.accounts) { _, new in store.updateAccounts(new) }
+            // The label is always on screen, so it is where the delegate gets a way to open Settings.
+            .onAppear {
+                appDelegate.onReopen = {
+                    NSApp.activate()
+                    openSettings()
+                }
+            }
     }
 }
 
@@ -93,7 +109,7 @@ struct OraApp: App {
                     }
                 }
         } label: {
-            MenuBarLabelHost(store: store, accounts: accounts)
+            MenuBarLabelHost(store: store, accounts: accounts, appDelegate: appDelegate)
         }
         .menuBarExtraStyle(.window)
 

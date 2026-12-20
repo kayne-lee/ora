@@ -367,14 +367,6 @@ code {
   min-width: 0;
 }
 
-.eyebrow {
-  margin-bottom: 20px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--tertiary);
-}
 
 h1 {
   font-size: clamp(3.2rem, 6.4vw, 5.6rem);
@@ -802,14 +794,6 @@ h1 {
   margin-bottom: 36px;
 }
 
-.section-eyebrow {
-  margin-bottom: 14px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--tertiary);
-}
 
 .section h2 {
   font-size: clamp(1.9rem, 3.6vw, 2.8rem);
@@ -913,6 +897,11 @@ h1 {
 .agent-card.large .window-row {
   grid-template-columns: 52px minmax(30px, 1fr) auto;
   margin-top: 9px;
+}
+
+/* Antigravity labels name a model group, as the app does. */
+.agent-card.large.wide-labels .window-row {
+  grid-template-columns: 84px minmax(30px, 1fr) auto;
 }
 
 .agent-card.large .window-label,
@@ -1445,12 +1434,6 @@ h1 {
   gap: 32px;
 }
 
-.footer-brand p {
-  margin: 18px 0 6px;
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-}
 
 .footer-license {
   font-size: 11px;
@@ -1681,9 +1664,6 @@ h1 {
     gap: 10px;
   }
 
-  .footer-brand p {
-    font-size: 1.7rem;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1700,5 +1680,98 @@ h1 {
   .popover,
   .toggle span {
     transition: none;
+  }
+}
+
+.popover-refresh {
+  margin-right: 5px;
+  vertical-align: -1px;
+}
+
+/* Rows show % left at rest; hover, focus or tap swaps in the reset and forecast, like the app. */
+.window-row {
+  outline: none;
+}
+
+.window-row > .bar {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.window-row > .window-value {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.window-detail {
+  grid-column: 2 / 4;
+  grid-row: 1;
+  justify-self: end;
+  font-size: 9px;
+  color: var(--secondary);
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.window-row > .bar,
+.window-row > .window-value,
+.window-detail {
+  transition: opacity 0.12s ease-out;
+}
+
+.window-row:hover > .bar,
+.window-row:hover > .window-value,
+.window-row:focus-visible > .bar,
+.window-row:focus-visible > .window-value,
+.window-row.is-open > .bar,
+.window-row.is-open > .window-value {
+  opacity: 0;
+}
+
+.window-row:hover > .window-detail,
+.window-row:focus-visible > .window-detail,
+.window-row.is-open > .window-detail {
+  opacity: 1;
+}
+
+.window-row:focus-visible {
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px var(--blue, #0a84ff);
+}
+
+.window-detail .out {
+  font-style: normal;
+  color: var(--orange);
+}
+
+.agent-card.large .window-detail {
+  font-size: 10px;
+}
+
+.forecast-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 340px));
+  justify-content: center;
+  gap: 24px;
+}
+
+.forecast-example {
+  margin: 0;
+}
+
+.forecast-example figcaption {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--secondary);
+}
+
+@media (max-width: 700px) {
+  .forecast-grid {
+    grid-template-columns: minmax(0, 340px);
+  }
+
+  .window-detail {
+    font-size: 8.5px;
   }
 }

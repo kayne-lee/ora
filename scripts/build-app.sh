@@ -4,7 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-APP_NAME="Tokamak"
+APP_NAME="Ora"
 BUILD_DIR="$ROOT_DIR/build"
 APP_BUNDLE="$BUILD_DIR/$APP_NAME.app"
 CONTENTS_DIR="$APP_BUNDLE/Contents"
@@ -38,7 +38,17 @@ cp "$EXECUTABLE" "$MACOS_DIR/$APP_NAME"
 chmod +x "$MACOS_DIR/$APP_NAME"
 
 cp "$INFO_PLIST" "$CONTENTS_DIR/Info.plist"
-cp "$ROOT_DIR/Packaging/AppIcon.icns" "$RESOURCES_DIR/"
+# AppIcon.icon (light and dark) needs Xcode's actool; without it, fall back to the light-only .icns.
+ICON_TMP="$(mktemp -d)"
+if xcrun actool "$ROOT_DIR/Packaging/AppIcon.icon" --compile "$ICON_TMP" --platform macosx \
+    --minimum-deployment-target 26.0 --app-icon AppIcon --output-partial-info-plist "$ICON_TMP/partial.plist" >/dev/null 2>&1; then
+    cp "$ICON_TMP/Assets.car" "$ICON_TMP/AppIcon.icns" "$RESOURCES_DIR/"
+    /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string AppIcon" "$CONTENTS_DIR/Info.plist"
+else
+    echo "actool unavailable: using the light-only Packaging/AppIcon.icns"
+    cp "$ROOT_DIR/Packaging/AppIcon.icns" "$RESOURCES_DIR/"
+fi
+rm -rf "$ICON_TMP"
 printf 'APPL????' > "$CONTENTS_DIR/PkgInfo"
 
 # Copy any non-test SwiftPM resource bundles emitted alongside the executable

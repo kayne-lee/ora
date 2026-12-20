@@ -1,6 +1,6 @@
-# Tokamak — PRD
+# Ora PRD
 
-> A tokamak contains a fusion reaction. Tokamak contains your token burn.
+> Ora shows how much of each AI agent limit you have left.
 
 **One line:** A native macOS menu bar app that shows how much you've used each AI coding agent (Claude Code, Codex, Antigravity, Grok, OpenCode), and how close you are to its rate limits, with one click.
 
@@ -39,7 +39,7 @@ Just you to start: a developer running Claude Code, Codex and Gemini CLI on one 
 | **Gemini CLI** | `~/.gemini/tmp/<hash>/chats/*` | Session chats. Token fields still need checking (open question). |
 | **OpenCode** | `~/.local/share/opencode/opencode.db` | OAuth login in `credential`; `GET https://opencode.ai/zen/go/v1/usage` gives rolling, weekly and monthly `percent` + `resetsAt`. Read-only. |
 
-**Rule:** read-only. Tokamak never writes to these folders.
+**Rule:** read-only. Ora never writes to these folders.
 
 **Limits for Claude Code:** the logs don't include rate-limit %. v1 shows a *rolling 5-hour token total* against a limit you set yourself in Settings. A v2 option is the OAuth usage endpoint that Claude Code's `/usage` uses. That would mean reading a token from Keychain, so it's deferred and has to be opt-in.
 
@@ -55,7 +55,7 @@ Just you to start: a developer running Claude Code, Codex and Gemini CLI on one 
 
 ```
 ┌──────────────────────────────────────┐
-│ Tokamak                Today ▾   ⚙︎   │  ← range: Today / 7d / 30d
+│ Ora                Today ▾   ⚙︎   │  ← range: Today / 7d / 30d
 ├──────────────────────────────────────┤
 │ ◉ Claude Code             1.2M tok   │
 │   5h window   ████████░░░░  64%      │
@@ -112,18 +112,18 @@ Just you to start: a developer running Claude Code, Codex and Gemini CLI on one 
 - **Target:** macOS 15+ (use Liquid Glass APIs when available on 26+).
 - **Shape:**
   ```
-  Tokamak/
-    TokamakApp.swift        // MenuBarExtra + Settings scenes
+  Ora/
+    OraApp.swift        // MenuBarExtra + Settings scenes
     Model/UsageSnapshot.swift
     Sources/ClaudeCodeSource.swift   // protocol UsageSource { func load(since:) async -> AgentUsage }
     Sources/CodexSource.swift
     Sources/GeminiSource.swift
     Store/UsageStore.swift  // @Observable, owns sources + file watcher
     Views/PopoverView.swift, AgentCard.swift, SettingsView.swift
-  TokamakTests/             // parser tests against fixture .jsonl files
+  OraTests/             // parser tests against fixture .jsonl files
   ```
 - **Parsing:** stream line by line (`FileHandle.bytes.lines`) and decode only the fields we need. Skip and count malformed lines, never crash. Only scan files whose modified date falls in the selected range.
-- **State:** in memory, plus a small JSON cache of daily totals in `~/Library/Application Support/Tokamak/` for fast launches.
+- **State:** in memory, plus a small JSON cache of daily totals in `~/Library/Application Support/Ora/` for fast launches.
 - **Sandbox:** the app needs to read `~/.claude`, `~/.codex` and `~/.gemini`. Ship it **unsandboxed** with Developer ID and notarization, distributed outside the App Store. (An App Store build would need a user-granted folder bookmark; skip that for now.)
 - **Privacy:** never reads message *content*, only usage fields. No network in v1.
 
@@ -134,7 +134,7 @@ Just you to start: a developer running Claude Code, Codex and Gemini CLI on one 
 | M0 | **Skeleton** (half a day) | Xcode project, `MenuBarExtra` shows "Hello", no Dock icon |
 | M1 | **Claude Code** (1 day) | Popover shows real Claude Code tokens for today. Parser tests pass on fixtures. |
 | M2 | **Codex + limits** (1 day) | Codex card with live 5h and weekly gauges plus reset times |
-| M3 | **Live + polish** (1–2 days) | FSEvents refresh, range picker, expanding rows, menu bar % and tint, Settings, launch at login |
+| M3 | **Live + polish** (1 to 2 days) | FSEvents refresh, range picker, expanding rows, menu bar % and tint, Settings, launch at login |
 | M4 | **Ship** (half a day) | App icon, notarized DMG, README with screenshots, GitHub release |
 | M5 | **Extras** | Gemini, sparkline, notifications, $ estimates |
 
@@ -147,5 +147,5 @@ Just you to start: a developer running Claude Code, Codex and Gemini CLI on one 
 - **Log formats aren't public APIs.** Any agent update could change them. Keep each parser small and isolated, back it with fixture tests, and fail soft ("format changed" badge, not a crash).
 - **Claude limit %** isn't in the logs. Is a user-set budget good enough for v1? (Assumed yes.)
 - **Gemini token fields:** need to inspect `~/.gemini/tmp/*/chats` before committing to F10.
-- **Prior art:** `ccusage` (CLI) and some open-source menu bar trackers already exist. Look at them for parsing edge cases (deduping streamed messages by `message.id` / `requestId`). Tokamak's edge is the native UI and covering several agents.
-- **Name check:** confirm "Tokamak" isn't already taken on GitHub or the App Store before the icon gets designed.
+- **Prior art:** `ccusage` (CLI) and some open-source menu bar trackers already exist. Look at them for parsing edge cases (deduping streamed messages by `message.id` / `requestId`). Ora's edge is the native UI and covering several agents.
+- **Name check:** confirm "Ora" isn't already taken on GitHub or the App Store before the icon gets designed.

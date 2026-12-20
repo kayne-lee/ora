@@ -1,23 +1,22 @@
 <p align="center">
-  <img src="web/assets/hero.png" alt="Tokamak product preview: five agents, one ring" width="100%">
+  <img src="web/assets/hero.png" alt="Ora menu bar popover showing usage left for each AI agent" width="100%">
 </p>
 
-# Tokamak
+# Ora
 
 [![Test](https://github.com/kayne-lee/tokamak/actions/workflows/test.yml/badge.svg)](https://github.com/kayne-lee/tokamak/actions/workflows/test.yml)
 
-A native macOS menu bar app that shows how much room you have left in Claude Code, Codex, Antigravity, Grok, and OpenCode — in one ring.
+A native macOS menu bar app that shows how much is left of your Claude Code, Codex, Antigravity, Grok, and OpenCode limits in one ring.
 
-- **One glance.** The menu bar ring shows the lowest limit across every connected account. It tints amber at 80% used and red at 95%.
-- **Every window.** 5-hour, weekly, and monthly limits, with reset times.
-- **No new account.** Tokamak reuses the login each CLI already saved. No API-key screen, no Tokamak account.
-- **Read-only.** It reads usage fields, never prompt content, and never writes to the agent folders.
+The ring shows the lowest limit across your connected accounts and turns amber at 80% used and red at 95%. Click it to see each account's 5-hour, weekly, and monthly windows. Hover a row for its reset time; if your pace since the window started would use it up before then, Ora also shows roughly when it runs out.
+
+Ora uses the login each CLI already saved, so there is no API key or separate account to set up. It reads usage numbers only and opens the agent folders read-only.
 
 Landing page: **https://tokamak-eight.vercel.app/**
 
 ## Supported agents
 
-| Agent | Source | What Tokamak reads |
+| Agent | Source | What Ora reads |
 |---|---|---|
 | Claude Code | `claude -p /usage`, `claude auth status` | 5-hour and weekly windows |
 | Codex | `chatgpt.com/backend-api/wham/usage` with `~/.codex/auth.json` | 5-hour and weekly windows |
@@ -25,13 +24,13 @@ Landing page: **https://tokamak-eight.vercel.app/**
 | Grok | `grok usage --json` | Weekly or monthly quota |
 | OpenCode | `opencode.ai/zen/go/v1/usage` with the login in `~/.local/share/opencode/opencode.db` | 5-hour, weekly, monthly |
 
-The OpenCode database and the CLI folders are opened read-only. Tokamak never refreshes or writes the saved logins.
+The OpenCode database and the CLI folders are opened read-only. Ora never refreshes or writes the saved logins.
 
 ## Install
 
 ### Download
 
-[Download Tokamak 0.1.1 for macOS](https://github.com/kayne-lee/tokamak/releases/download/v0.1.1/Tokamak.dmg) — universal (Apple silicon + Intel).
+[Download Ora 0.1.1 for macOS](https://github.com/kayne-lee/tokamak/releases/download/v0.1.1/Tokamak.dmg) (Apple silicon).
 
 The build is ad-hoc signed, not notarized. On first launch macOS may ask you to confirm; right-click the app and choose **Open**. The SHA-256 is in the [release notes](https://github.com/kayne-lee/tokamak/releases/tag/v0.1.1).
 
@@ -43,7 +42,7 @@ Requires **macOS 26** and the **Swift 6.2** toolchain.
 git clone https://github.com/kayne-lee/tokamak.git
 cd tokamak
 ./scripts/build-app.sh
-open build/Tokamak.app
+open build/Ora.app
 ```
 
 `build-app.sh` ad-hoc signs the bundle. That is what lets macOS register the app for notifications on your Mac; it is not a substitute for notarization.
@@ -56,19 +55,18 @@ The first launch discovers accounts that are already signed in. If you add a new
 
 Each provider is small and isolated:
 
-- `Sources/TokamakCore/Accounts/Providers/` reads one service's usage.
-- `Sources/TokamakCore/Store/UsageStore.swift` refreshes accounts in parallel and caches the last snapshot.
-- `Sources/Tokamak/Views/` is the menu bar label, popover, and Settings window.
+- `Sources/OraCore/Accounts/Providers/` reads one service's usage.
+- `Sources/OraCore/Store/UsageStore.swift` refreshes accounts in parallel and caches the last snapshot.
+- `Sources/Ora/Views/` is the menu bar label, popover, and Settings window.
 
-The app is a menu bar extra (`LSUIElement`), so it has no Dock icon. It uses SwiftUI, system materials, and a template menu bar image that adapts to light and dark menu bars.
+Ora runs in the menu bar and shows in the Dock only while its Settings window is open. It uses SwiftUI, system materials, and a template menu bar image that adapts to light and dark menu bars.
 
 ## Privacy
 
-- No Tokamak account, no analytics, no telemetry.
-- Only usage metadata: token counts, limit percentages, plan names, and reset times.
-- No prompt or response content is read.
-- Disk access to agent folders and `opencode.db` is read-only.
-- The only network calls are the same usage endpoints the CLIs already use.
+- Ora reads token counts, limit percentages, plan names, and reset times. It doesn't read prompts or responses.
+- It opens the agent folders and `opencode.db` read-only.
+- It has no account of its own and sends no analytics or telemetry.
+- Ora runs each CLI's own usage command, or calls the same usage endpoint that CLI uses. Nothing else goes over the network.
 
 ## Settings
 
@@ -79,7 +77,7 @@ The app is a menu bar extra (`LSUIElement`), so it has no Dock icon. It uses Swi
 ## Development
 
 ```bash
-swift test                 # 98 tests
+swift test
 ./scripts/build-app.sh     # release build + app bundle + ad-hoc signature
 ```
 
@@ -93,9 +91,9 @@ open http://localhost:4173
 Project layout:
 
 ```
-Sources/Tokamak/           menu bar app, popover, Settings
-Sources/TokamakCore/       providers, models, store, cache, notifications
-Tests/TokamakTests/        parser and provider tests with fixtures
+Sources/Ora/           menu bar app, popover, Settings
+Sources/OraCore/       providers, models, store, cache, notifications
+Tests/OraTests/        parser and provider tests with fixtures
 web/                       static landing page (no build step)
 scripts/build-app.sh       package and sign the app
 Packaging/                 Info.plist and app icon
@@ -110,4 +108,4 @@ Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Fo
 
 MIT © 2026 Kayne Lee. See [LICENSE](LICENSE).
 
-Tokamak is not affiliated with Anthropic, OpenAI, Google, xAI, or OpenCode. Claude, Codex, Antigravity, Grok, and OpenCode are trademarks of their owners.
+Ora is not affiliated with Anthropic, OpenAI, Google, xAI, or OpenCode. Claude, Codex, Antigravity, Grok, and OpenCode are trademarks of their owners.

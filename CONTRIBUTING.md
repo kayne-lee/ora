@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for taking a look. Tokamak is a small native app, so the best contributions are focused ones.
+Thanks for taking a look. Ora is a small native app, so the best contributions are focused ones.
 
 ## Before you start
 
@@ -15,15 +15,15 @@ swift test
 ./scripts/build-app.sh
 ```
 
-The test suite uses fixture files in `Tests/TokamakTests/Fixtures/`. Provider tests should not call the network or read the real home directory.
+The test suite uses fixture files in `Tests/OraTests/Fixtures/`. Provider tests should not call the network or read the real home directory.
 
 ## Adding a provider
 
-1. Add the service to `AccountService` in `Sources/TokamakCore/Accounts/AccountModels.swift`.
-2. Add an `AccountUsageProvider` under `Sources/TokamakCore/Accounts/Providers/`.
+1. Add the service to `AccountService` in `Sources/OraCore/Accounts/AccountModels.swift`.
+2. Add an `AccountUsageProvider` under `Sources/OraCore/Accounts/Providers/`.
 3. Keep it read-only and read only usage fields, never prompt content.
 4. Add fixture-based tests and a live-response test with an injected `HTTPClient` or command runner.
-5. Register it in `TokamakApp.swift` and add the display copy.
+5. Register it in `OraApp.swift` and add the display copy.
 
 ## Pull requests
 

@@ -1,0 +1,70 @@
+{
+  "sessionId": "gemini-sess-1",
+  "projectHash": "proj-ora",
+  "startTime": "2026-12-13T18:00:00.000Z",
+  "lastUpdated": "2026-12-13T19:16:00.000Z",
+  "messages": [
+    {
+      "id": "u-1",
+      "timestamp": "2026-12-13T18:00:00.000Z",
+      "type": "user",
+      "content": "synthetic user prompt"
+    },
+    {
+      "id": "g-1",
+      "timestamp": "2026-12-13T18:01:00.123Z",
+      "type": "gemini",
+      "model": "gemini-2.5-pro",
+      "content": "synthetic partial response",
+      "thoughts": [
+        {
+          "subject": "Plan",
+          "description": "ignored reasoning content"
+        }
+      ],
+      "tokens": {
+        "input": 2000,
+        "output": 100,
+        "cached": 800,
+        "thoughts": 50,
+        "tool": 25,
+        "total": 2175
+      }
+    },
+    {
+      "id": "g-1",
+      "timestamp": "2026-12-13T18:01:02.456Z",
+      "type": "gemini",
+      "model": "gemini-2.5-pro",
+      "content": "synthetic final response",
+      "tokens": {
+        "input": 2000,
+        "output": 300,
+        "cached": 800,
+        "thoughts": 150,
+        "tool": 50,
+        "total": 2500
+      }
+    },
+    {
+      "id": "g-2",
+      "timestamp": "2026-12-13T19:15:00.000Z",
+      "type": "model",
+      "model": "gemini-2.5-flash",
+      "tokens": {
+        "input": 1000,
+        "output": 200,
+        "cached": 400,
+        "thoughts": 0,
+        "tool": 0,
+        "total": 1200
+      }
+    },
+    {
+      "id": "info-1",
+      "timestamp": "2026-12-13T19:16:00.000Z",
+      "type": "info",
+      "content": "synthetic info notice"
+    }
+  ]
+}

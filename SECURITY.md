@@ -1,6 +1,6 @@
 # Security
 
-Tokamak reads credentials that other CLIs save locally. Please do not open a public issue for a vulnerability.
+Ora reads credentials that other CLIs save locally. Please do not open a public issue for a vulnerability.
 
 ## Reporting
 

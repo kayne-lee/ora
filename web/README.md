@@ -16,7 +16,7 @@ open http://localhost:4173/demo.html
 - Light and dark follow `prefers-color-scheme`; the header toggle sets an explicit theme.
 - `demo.html` is the short auto-playing scene behind `assets/demo.gif`: the popover opens, the Codex row shows its hover forecast, then it closes.
 - Mockup rows show `% left`. Hover, keyboard focus or a tap swaps in the reset time and, when a limit would run out first, the forecast, as in the app.
-- Download links point to the `v0.1.1` Apple silicon DMG. The app is ad-hoc signed and not notarized, so the page tells people to right-click the app and choose Open if macOS blocks it.
+- Download links point to the `v0.2.0` Apple silicon DMG. The app is ad-hoc signed and not notarized, so the page tells people to right-click the app and choose Open if macOS blocks it.
 - The page links to the repo, releases, Discussions, issues, contributing, security, and the MIT license.
 - Copy describes only what the app does today: its providers, sources, and menu bar behavior.
 - There is no analytics; the only script is the local `app.js`.

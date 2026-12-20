@@ -57,6 +57,12 @@ if (body.classList.contains("demo")) {
     setPopoverOpen(true);
     window.setTimeout(() => root.classList.add("is-ready"), 320);
   }, 700);
+  // Show the hover forecast on the row that has one, as if the pointer rested on it.
+  const forecastRow = document.querySelector(".window-row .out")?.closest(".window-row");
+  if (forecastRow) {
+    window.setTimeout(() => forecastRow.classList.add("is-open"), 2200);
+    window.setTimeout(() => forecastRow.classList.remove("is-open"), 4600);
+  }
   window.setTimeout(() => setPopoverOpen(false), 5200);
 } else {
   requestAnimationFrame(() => root.classList.add("is-ready"));
@@ -114,6 +120,11 @@ if (copyButton) {
     });
   }
 }
+
+// Touch screens have no hover: a tap toggles a row's reset and forecast.
+document.querySelectorAll(".window-row[tabindex]").forEach((row) => {
+  row.addEventListener("click", () => row.classList.toggle("is-open"));
+});
 
 const year = document.getElementById("year");
 if (year) year.textContent = String(new Date().getFullYear());

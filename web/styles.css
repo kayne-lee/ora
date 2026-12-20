@@ -1712,3 +1712,91 @@ h1 {
   margin-right: 5px;
   vertical-align: -1px;
 }
+
+/* Rows show % left at rest; hover, focus or tap swaps in the reset and forecast, like the app. */
+.window-row {
+  outline: none;
+}
+
+.window-row > .bar {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.window-row > .window-value {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.window-detail {
+  grid-column: 2 / 4;
+  grid-row: 1;
+  justify-self: end;
+  font-size: 9px;
+  color: var(--secondary);
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.window-row > .bar,
+.window-row > .window-value,
+.window-detail {
+  transition: opacity 0.12s ease-out;
+}
+
+.window-row:hover > .bar,
+.window-row:hover > .window-value,
+.window-row:focus-visible > .bar,
+.window-row:focus-visible > .window-value,
+.window-row.is-open > .bar,
+.window-row.is-open > .window-value {
+  opacity: 0;
+}
+
+.window-row:hover > .window-detail,
+.window-row:focus-visible > .window-detail,
+.window-row.is-open > .window-detail {
+  opacity: 1;
+}
+
+.window-row:focus-visible {
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px var(--blue, #0a84ff);
+}
+
+.window-detail .out {
+  font-style: normal;
+  color: var(--orange);
+}
+
+.agent-card.large .window-detail {
+  font-size: 10px;
+}
+
+.forecast-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 340px));
+  justify-content: center;
+  gap: 24px;
+}
+
+.forecast-example {
+  margin: 0;
+}
+
+.forecast-example figcaption {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--secondary);
+}
+
+@media (max-width: 700px) {
+  .forecast-grid {
+    grid-template-columns: minmax(0, 340px);
+  }
+
+  .window-detail {
+    font-size: 8.5px;
+  }
+}

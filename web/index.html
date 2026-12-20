@@ -40,6 +40,7 @@
     <nav class="nav" aria-label="Sections">
       <a href="#features">Features</a>
       <a href="#accounts">Accounts</a>
+      <a href="#forecast">Forecast</a>
       <a href="#settings">Settings</a>
       <a href="#download">Download</a>
     </nav>
@@ -105,7 +106,7 @@
         </div>
 
         <div class="desktop-body">
-          <p class="desktop-hint">Click the ring</p>
+          <p class="desktop-hint">Click the ring · hover a row</p>
 
           <div class="popover" id="popover">
             <div class="popover-head">
@@ -120,15 +121,17 @@
                   <span class="agent-name">Claude</span>
                   <span class="plan">Pro</span>
                 </div>
-                <div class="window-row">
+                <div class="window-row" tabindex="0">
                   <span class="window-label">5-hour</span>
                   <span class="bar"><span class="bar-fill" style="--value:62%;--tint:var(--green)"></span></span>
-                  <span class="window-value"><b>62% left</b><span class="reset">· 1:20 AM</span></span>
+                  <span class="window-value"><b>62% left</b></span>
+                  <span class="window-detail">Resets 46m</span>
                 </div>
-                <div class="window-row">
+                <div class="window-row" tabindex="0">
                   <span class="window-label">Weekly</span>
                   <span class="bar"><span class="bar-fill" style="--value:88%;--tint:var(--green)"></span></span>
-                  <span class="window-value"><b>88% left</b><span class="reset">· Thu</span></span>
+                  <span class="window-value"><b>88% left</b></span>
+                  <span class="window-detail">Resets Thu</span>
                 </div>
               </article>
 
@@ -138,10 +141,11 @@
                   <span class="agent-name">Grok</span>
                   <span class="plan">Plus</span>
                 </div>
-                <div class="window-row">
+                <div class="window-row" tabindex="0">
                   <span class="window-label">Weekly</span>
                   <span class="bar"><span class="bar-fill" style="--value:64%;--tint:var(--green)"></span></span>
-                  <span class="window-value"><b>64% left</b><span class="reset">· Thu</span></span>
+                  <span class="window-value"><b>64% left</b></span>
+                  <span class="window-detail">Resets Thu</span>
                 </div>
               </article>
 
@@ -151,15 +155,17 @@
                   <span class="agent-name">Codex</span>
                   <span class="plan">Plus</span>
                 </div>
-                <div class="window-row">
+                <div class="window-row" tabindex="0">
                   <span class="window-label">5-hour</span>
-                  <span class="bar"><span class="bar-fill" style="--value:71%;--tint:var(--green)"></span></span>
-                  <span class="window-value"><b>71% left</b><span class="reset">· 2:14 PM</span></span>
+                  <span class="bar"><span class="bar-fill" style="--value:31%;--tint:var(--green)"></span></span>
+                  <span class="window-value"><b>31% left</b></span>
+                  <span class="window-detail">Resets 1h 40m · <em class="out">out ~2:04 AM</em></span>
                 </div>
-                <div class="window-row">
+                <div class="window-row" tabindex="0">
                   <span class="window-label">Weekly</span>
                   <span class="bar"><span class="bar-fill" style="--value:91%;--tint:var(--green)"></span></span>
-                  <span class="window-value"><b>91% left</b><span class="reset">· Thu</span></span>
+                  <span class="window-value"><b>91% left</b></span>
+                  <span class="window-detail">Resets Thu</span>
                 </div>
               </article>
 
@@ -169,15 +175,17 @@
                   <span class="agent-name">OpenCode</span>
                   <span class="plan">Go</span>
                 </div>
-                <div class="window-row">
+                <div class="window-row" tabindex="0">
                   <span class="window-label">5-hour</span>
                   <span class="bar"><span class="bar-fill" style="--value:98%;--tint:var(--green)"></span></span>
-                  <span class="window-value"><b>98% left</b><span class="reset">· 8:58 AM</span></span>
+                  <span class="window-value"><b>98% left</b></span>
+                  <span class="window-detail">Resets 4h 24m</span>
                 </div>
-                <div class="window-row">
+                <div class="window-row" tabindex="0">
                   <span class="window-label">Weekly</span>
                   <span class="bar"><span class="bar-fill" style="--value:100%;--tint:var(--green)"></span></span>
-                  <span class="window-value"><b>100% left</b><span class="reset">· Mon</span></span>
+                  <span class="window-value"><b>100% left</b></span>
+                  <span class="window-detail">Resets Sun</span>
                 </div>
               </article>
             </div>
@@ -225,7 +233,7 @@
     <div class="section-head reveal">
       <p class="section-eyebrow">02 — Every account</p>
       <h2>Open the ring.</h2>
-      <p class="section-lede">5-hour, weekly, and monthly windows, with reset times. Each account keeps the login it already has, so there is no new account to create.</p>
+      <p class="section-lede">5-hour, weekly, and monthly windows. Hover a row for its reset time. Each account keeps the login it already has, so there is no new account to create.</p>
     </div>
 
     <div class="accounts-grid reveal">
@@ -235,15 +243,17 @@
           <span class="agent-name">Claude</span>
           <span class="plan">Pro</span>
         </div>
-        <div class="window-row">
+        <div class="window-row" tabindex="0">
           <span class="window-label">5-hour</span>
           <span class="bar"><span class="bar-fill" style="--value:62%;--tint:var(--green)"></span></span>
-          <span class="window-value"><b>62% left</b><span class="reset">· 1:20 AM</span></span>
+          <span class="window-value"><b>62% left</b></span>
+          <span class="window-detail">Resets 46m</span>
         </div>
-        <div class="window-row">
+        <div class="window-row" tabindex="0">
           <span class="window-label">Weekly</span>
           <span class="bar"><span class="bar-fill" style="--value:88%;--tint:var(--green)"></span></span>
-          <span class="window-value"><b>88% left</b><span class="reset">· Thu</span></span>
+          <span class="window-value"><b>88% left</b></span>
+          <span class="window-detail">Resets Thu</span>
         </div>
       </article>
 
@@ -253,15 +263,17 @@
           <span class="agent-name">Codex</span>
           <span class="plan">Plus</span>
         </div>
-        <div class="window-row">
+        <div class="window-row" tabindex="0">
           <span class="window-label">5-hour</span>
-          <span class="bar"><span class="bar-fill" style="--value:71%;--tint:var(--green)"></span></span>
-          <span class="window-value"><b>71% left</b><span class="reset">· 2:14 PM</span></span>
+          <span class="bar"><span class="bar-fill" style="--value:31%;--tint:var(--green)"></span></span>
+          <span class="window-value"><b>31% left</b></span>
+          <span class="window-detail">Resets 1h 40m · <em class="out">out ~2:04 AM</em></span>
         </div>
-        <div class="window-row">
+        <div class="window-row" tabindex="0">
           <span class="window-label">Weekly</span>
           <span class="bar"><span class="bar-fill" style="--value:91%;--tint:var(--green)"></span></span>
-          <span class="window-value"><b>91% left</b><span class="reset">· Thu</span></span>
+          <span class="window-value"><b>91% left</b></span>
+          <span class="window-detail">Resets Thu</span>
         </div>
       </article>
 
@@ -270,15 +282,17 @@
           <span class="logo logo-tile"><img src="assets/logos/antigravity.png" alt=""></span>
           <span class="agent-name">Antigravity</span>
         </div>
-        <div class="window-row">
+        <div class="window-row" tabindex="0">
           <span class="window-label">Gemini Pro · 5h</span>
           <span class="bar"><span class="bar-fill" style="--value:88%;--tint:var(--green)"></span></span>
-          <span class="window-value"><b>88% left</b><span class="reset">· 1:20 AM</span></span>
+          <span class="window-value"><b>88% left</b></span>
+          <span class="window-detail">Resets 46m</span>
         </div>
-        <div class="window-row">
+        <div class="window-row" tabindex="0">
           <span class="window-label">Claude/GPT · Wk</span>
           <span class="bar"><span class="bar-fill" style="--value:62%;--tint:var(--green)"></span></span>
-          <span class="window-value"><b>62% left</b><span class="reset">· Thu</span></span>
+          <span class="window-value"><b>62% left</b></span>
+          <span class="window-detail">Resets Thu</span>
         </div>
       </article>
 
@@ -288,10 +302,11 @@
           <span class="agent-name">Grok</span>
           <span class="plan">Plus</span>
         </div>
-        <div class="window-row">
+        <div class="window-row" tabindex="0">
           <span class="window-label">Weekly</span>
           <span class="bar"><span class="bar-fill" style="--value:64%;--tint:var(--green)"></span></span>
-          <span class="window-value"><b>64% left</b><span class="reset">· Thu</span></span>
+          <span class="window-value"><b>64% left</b></span>
+          <span class="window-detail">Resets Thu</span>
         </div>
       </article>
 
@@ -301,20 +316,23 @@
           <span class="agent-name">OpenCode</span>
           <span class="plan">Go</span>
         </div>
-        <div class="window-row">
+        <div class="window-row" tabindex="0">
           <span class="window-label">5-hour</span>
           <span class="bar"><span class="bar-fill" style="--value:98%;--tint:var(--green)"></span></span>
-          <span class="window-value"><b>98% left</b><span class="reset">· 8:58 AM</span></span>
+          <span class="window-value"><b>98% left</b></span>
+          <span class="window-detail">Resets 4h 24m</span>
         </div>
-        <div class="window-row">
+        <div class="window-row" tabindex="0">
           <span class="window-label">Weekly</span>
           <span class="bar"><span class="bar-fill" style="--value:100%;--tint:var(--green)"></span></span>
-          <span class="window-value"><b>100% left</b><span class="reset">· Mon</span></span>
+          <span class="window-value"><b>100% left</b></span>
+          <span class="window-detail">Resets Sun</span>
         </div>
-        <div class="window-row">
+        <div class="window-row" tabindex="0">
           <span class="window-label">Monthly</span>
           <span class="bar"><span class="bar-fill" style="--value:100%;--tint:var(--green)"></span></span>
-          <span class="window-value"><b>100% left</b><span class="reset">· Jan 14</span></span>
+          <span class="window-value"><b>100% left</b></span>
+          <span class="window-detail">Resets Jan 14</span>
         </div>
       </article>
 
@@ -330,10 +348,65 @@
     </div>
   </section>
 
+  <section class="section" id="forecast">
+    <div class="section-head reveal">
+      <p class="section-eyebrow">03 — Forecast</p>
+      <h2>Know before you run out.</h2>
+      <p class="section-lede">Rows stay quiet: just what's left. Hover one to see when it resets. If your pace since the window started would use it up first, Tokamak says when, in orange.</p>
+    </div>
+
+    <div class="forecast-grid reveal">
+      <figure class="forecast-example">
+        <article class="agent-card large">
+          <div class="agent-head">
+            <span class="logo"><img src="assets/logos/openai.png" alt=""></span>
+            <span class="agent-name">Codex</span>
+            <span class="plan">Plus</span>
+          </div>
+        <div class="window-row" tabindex="0">
+          <span class="window-label">5-hour</span>
+          <span class="bar"><span class="bar-fill" style="--value:31%;--tint:var(--green)"></span></span>
+          <span class="window-value"><b>31% left</b></span>
+          <span class="window-detail">Resets 1h 40m · <em class="out">out ~2:04 AM</em></span>
+        </div>
+        <div class="window-row" tabindex="0">
+          <span class="window-label">Weekly</span>
+          <span class="bar"><span class="bar-fill" style="--value:91%;--tint:var(--green)"></span></span>
+          <span class="window-value"><b>91% left</b></span>
+          <span class="window-detail">Resets Thu</span>
+        </div>
+        </article>
+        <figcaption>At rest</figcaption>
+      </figure>
+      <figure class="forecast-example">
+        <article class="agent-card large">
+          <div class="agent-head">
+            <span class="logo"><img src="assets/logos/openai.png" alt=""></span>
+            <span class="agent-name">Codex</span>
+            <span class="plan">Plus</span>
+          </div>
+        <div class="window-row is-open" tabindex="0">
+          <span class="window-label">5-hour</span>
+          <span class="bar"><span class="bar-fill" style="--value:31%;--tint:var(--green)"></span></span>
+          <span class="window-value"><b>31% left</b></span>
+          <span class="window-detail">Resets 1h 40m · <em class="out">out ~2:04 AM</em></span>
+        </div>
+        <div class="window-row is-open" tabindex="0">
+          <span class="window-label">Weekly</span>
+          <span class="bar"><span class="bar-fill" style="--value:91%;--tint:var(--green)"></span></span>
+          <span class="window-value"><b>91% left</b></span>
+          <span class="window-detail">Resets Thu</span>
+        </div>
+        </article>
+        <figcaption>On hover</figcaption>
+      </figure>
+    </div>
+  </section>
+
   <section class="section" id="settings">
     <div class="settings-grid">
       <div class="section-head reveal">
-        <p class="section-eyebrow">03 — Settings</p>
+        <p class="section-eyebrow">04 — Settings</p>
         <h2>Set it once.</h2>
         <p class="section-lede">Launch at login, refresh interval, and alerts when an account is running low. The app is a menu bar extra, so there is no Dock icon and no window to manage.</p>
         <ul class="check-list">
@@ -378,7 +451,7 @@
 
   <section class="section" id="privacy">
     <div class="section-head reveal">
-      <p class="section-eyebrow">04 — Privacy</p>
+      <p class="section-eyebrow">05 — Privacy</p>
       <h2>Usage only.</h2>
       <p class="section-lede">Tokamak reads usage fields, never prompt content. It never writes to the agent folders. There is no Tokamak account, no analytics, and no telemetry.</p>
     </div>
@@ -404,7 +477,7 @@
 
   <section class="section" id="download">
     <div class="section-head reveal">
-      <p class="section-eyebrow">05 — Download</p>
+      <p class="section-eyebrow">06 — Download</p>
       <h2>Download or build it.</h2>
       <p class="section-lede">Tokamak 0.1.1 is an Apple silicon build for macOS 26. It is ad-hoc signed, not notarized, so macOS may ask you to confirm the first launch.</p>
     </div>

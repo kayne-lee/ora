@@ -114,6 +114,9 @@ struct OraApp: App {
 
         Settings {
             SettingsRootView(settings: settings, accounts: accounts, providers: providers, dashboard: store.dashboard)
+                // In the Dock and app switcher only while Settings is open; a background menu bar app otherwise.
+                .onAppear { NSApp.setActivationPolicy(.regular); NSApp.activate() }
+                .onDisappear { NSApp.setActivationPolicy(.accessory) }
                 .onChange(of: settings.preferences) { _, new in
                     Self.applyDisplayPreferences(new, to: store)
                 }

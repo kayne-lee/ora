@@ -67,6 +67,7 @@ private struct WindowRow: View {
     }
 
     var body: some View {
+        let runOut = window.projectedRunOut(now: now)
         let reset = ResetFormatter.text(resetsAt: window.resetsAt, now: now, calendar: .current)
         HStack(spacing: 8) {
             Text(window.label)
@@ -77,7 +78,10 @@ private struct WindowRow: View {
                 .help(window.label)
             ProgressView(value: left, total: 100)
                 .tint(tint)
-            let resetText = Text(reset.map { " · \($0)" } ?? "").foregroundStyle(.secondary)
+            // On track to run out before the reset: show when, in the row's tint, instead of the reset.
+            let resetText = runOut.map {
+                Text(" · out ~\(ResetFormatter.clockText(at: $0, now: now, calendar: .current))").foregroundStyle(tint)
+            } ?? Text(reset.map { " · \($0)" } ?? "").foregroundStyle(.secondary)
             Text("\(Text("\(Int(left))% left").fontWeight(.semibold))\(resetText)")
                 .monospacedDigit()
         }

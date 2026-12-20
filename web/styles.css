@@ -915,6 +915,11 @@ h1 {
   margin-top: 9px;
 }
 
+/* Antigravity labels name a model group, as the app does. */
+.agent-card.large.wide-labels .window-row {
+  grid-template-columns: 84px minmax(30px, 1fr) auto;
+}
+
 .agent-card.large .window-label,
 .agent-card.large .window-value {
   font-size: 10px;
@@ -1701,4 +1706,9 @@ h1 {
   .toggle span {
     transition: none;
   }
+}
+
+.popover-refresh {
+  margin-right: 5px;
+  vertical-align: -1px;
 }

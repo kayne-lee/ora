@@ -217,3 +217,36 @@ struct UsageModelTests {
         #expect(AgentKind.opencode.defaultLogDirectory.path(percentEncoded: false).hasSuffix("/.local/share/opencode/"))
     }
 }
+
+@Suite("RateLimitWindow.projectedRunOut")
+struct ProjectedRunOutTests {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    /// A 5-hour window that started `elapsedMinutes` ago.
+    private func window(used: Double, elapsedMinutes: Double, windowMinutes: Int = 300) -> RateLimitWindow {
+        let resetsAt = now.addingTimeInterval(Double(windowMinutes) * 60 - elapsedMinutes * 60)
+        return RateLimitWindow(id: "w", label: "5-hour", usedPercent: used, windowMinutes: windowMinutes, resetsAt: resetsAt)
+    }
+
+    @Test func fastPaceRunsOutBeforeReset() {
+        // 50% used in 60 min: the other 50% goes in another 60 min, well before the reset 4 h away.
+        #expect(window(used: 50, elapsedMinutes: 60).projectedRunOut(now: now) == now.addingTimeInterval(3600))
+    }
+
+    @Test func slowPaceLastsUntilReset() {
+        // 20% used in 150 min: would take 600 more min, past the reset in 150.
+        #expect(window(used: 20, elapsedMinutes: 150).projectedRunOut(now: now) == nil)
+    }
+
+    @Test func tooEarlyInWindow() {
+        // 20 min into a 300 min window is under 10%.
+        #expect(window(used: 40, elapsedMinutes: 20).projectedRunOut(now: now) == nil)
+    }
+
+    @Test func nothingToProject() {
+        #expect(window(used: 0, elapsedMinutes: 60).projectedRunOut(now: now) == nil)
+        #expect(window(used: 100, elapsedMinutes: 60).projectedRunOut(now: now) == nil)
+        #expect(RateLimitWindow(id: "w", label: "x", usedPercent: 50, windowMinutes: 300).projectedRunOut(now: now) == nil)
+        #expect(window(used: 50, elapsedMinutes: 60, windowMinutes: 0).projectedRunOut(now: now) == nil)
+    }
+}

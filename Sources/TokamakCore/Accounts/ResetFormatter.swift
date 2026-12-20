@@ -20,4 +20,14 @@ public enum ResetFormatter {
         formatter.setLocalizedDateFormatFromTemplate(interval < 6 * 86_400 ? "EEE" : "MMMd")
         return formatter.string(from: resetsAt)
     }
+
+    /// Clock time for a moment within a day (`3:40 PM`), else its weekday (`Tue`).
+    public static func clockText(at date: Date, now: Date, calendar: Calendar) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = calendar.locale ?? .current
+        formatter.setLocalizedDateFormatFromTemplate(date.timeIntervalSince(now) < 86_400 ? "jmm" : "EEE")
+        return formatter.string(from: date)
+    }
 }

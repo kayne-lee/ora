@@ -173,6 +173,17 @@ public struct RateLimitWindow: Codable, Sendable, Equatable, Identifiable {
     public var severity: LimitSeverity {
         LimitSeverity.from(usedPercent: usedPercent)
     }
+
+    /// When this window runs out at its average pace since it started, if that comes before it resets.
+    public func projectedRunOut(now: Date) -> Date? {
+        guard let resetsAt, resetsAt > now, windowMinutes > 0, usedPercent > 0, usedPercent < 100 else { return nil }
+        let length = TimeInterval(windowMinutes) * 60
+        let elapsed = now.timeIntervalSince(resetsAt.addingTimeInterval(-length))
+        // Too early in the window for the pace to mean much.
+        guard elapsed >= length * 0.1 else { return nil }
+        let runOut = now.addingTimeInterval((100 - usedPercent) * elapsed / usedPercent)
+        return runOut < resetsAt ? runOut : nil
+    }
 }
 
 public struct ProjectUsage: Codable, Sendable, Equatable, Identifiable {

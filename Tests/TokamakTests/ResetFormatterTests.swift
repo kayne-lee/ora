@@ -45,4 +45,12 @@ struct ResetFormatterTests {
     @Test func nilIsNil() {
         #expect(ResetFormatter.text(resetsAt: nil, now: now, calendar: calendar) == nil)
     }
+
+    @Test func clockTimeWithinADay() {
+        #expect(ResetFormatter.clockText(at: now.addingTimeInterval(100 * 60), now: now, calendar: calendar) == "7:40\u{202F}PM") // macOS puts a narrow no-break space before AM/PM
+    }
+
+    @Test func weekdayPastADay() {
+        #expect(ResetFormatter.clockText(at: now.addingTimeInterval(2 * 86_400), now: now, calendar: calendar) == "Tue")
+    }
 }

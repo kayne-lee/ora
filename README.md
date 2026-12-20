@@ -31,7 +31,7 @@ The OpenCode database and the CLI folders are opened read-only. Tokamak never re
 
 ### Download
 
-[Download Tokamak 0.1.1 for macOS](https://github.com/kayne-lee/tokamak/releases/download/v0.1.1/Tokamak.dmg) — universal (Apple silicon + Intel).
+[Download Tokamak 0.1.1 for macOS](https://github.com/kayne-lee/tokamak/releases/download/v0.1.1/Tokamak.dmg) — Apple silicon.
 
 The build is ad-hoc signed, not notarized. On first launch macOS may ask you to confirm; right-click the app and choose **Open**. The SHA-256 is in the [release notes](https://github.com/kayne-lee/tokamak/releases/tag/v0.1.1).
 
@@ -68,7 +68,7 @@ The app is a menu bar extra (`LSUIElement`), so it has no Dock icon. It uses Swi
 - Only usage metadata: token counts, limit percentages, plan names, and reset times.
 - No prompt or response content is read.
 - Disk access to agent folders and `opencode.db` is read-only.
-- The only network calls are the same usage endpoints the CLIs already use.
+- Tokamak runs each CLI's own usage command, or calls the same usage endpoint that CLI uses. Nothing else goes over the network.
 
 ## Settings
 

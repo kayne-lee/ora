@@ -8,7 +8,7 @@
 
 A native macOS menu bar app that shows how much is left of your Claude Code, Codex, Antigravity, Grok, and OpenCode limits in one ring.
 
-The ring shows the lowest limit across your connected accounts and turns amber at 80% used and red at 95%. Click it to see each account's 5-hour, weekly, and monthly windows. Hover a row for its reset time; if your pace since the window started would use it up before then, Ora also shows roughly when it runs out.
+The ring counts each service's account with the most left, so draining one of several logins in turn keeps it calm. It turns amber when a service is down to 20% left and red at 5%. Click it to see each account's 5-hour, weekly, and monthly windows. Hover a row for its reset time; if your pace since the window started would use it up before then, Ora also shows roughly when it runs out.
 
 Ora uses the login each CLI already saved, so there is no API key or separate account to set up. It reads usage numbers only and opens the agent folders read-only.
 

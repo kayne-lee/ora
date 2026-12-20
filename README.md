@@ -4,7 +4,7 @@
 
 # Ora
 
-[![Test](https://github.com/kayne-lee/tokamak/actions/workflows/test.yml/badge.svg)](https://github.com/kayne-lee/tokamak/actions/workflows/test.yml)
+[![Test](https://github.com/kayne-lee/ora/actions/workflows/test.yml/badge.svg)](https://github.com/kayne-lee/ora/actions/workflows/test.yml)
 
 A native macOS menu bar app that shows how much is left of your Claude Code, Codex, Antigravity, Grok, and OpenCode limits in one ring.
 
@@ -12,7 +12,7 @@ The ring shows the lowest limit across your connected accounts and turns amber a
 
 Ora uses the login each CLI already saved, so there is no API key or separate account to set up. It reads usage numbers only and opens the agent folders read-only.
 
-Landing page: **https://tokamak-eight.vercel.app/**
+Landing page: **https://ora-mac.vercel.app/**
 
 ## Supported agents
 
@@ -30,17 +30,17 @@ The OpenCode database and the CLI folders are opened read-only. Ora never refres
 
 ### Download
 
-[Download Ora 0.1.1 for macOS](https://github.com/kayne-lee/tokamak/releases/download/v0.1.1/Tokamak.dmg) (Apple silicon).
+[Download Ora 0.1.1 for macOS](https://github.com/kayne-lee/ora/releases/download/v0.1.1/Tokamak.dmg) (Apple silicon).
 
-The build is ad-hoc signed, not notarized. On first launch macOS may ask you to confirm; right-click the app and choose **Open**. The SHA-256 is in the [release notes](https://github.com/kayne-lee/tokamak/releases/tag/v0.1.1).
+The build is ad-hoc signed, not notarized. On first launch macOS may ask you to confirm; right-click the app and choose **Open**. The SHA-256 is in the [release notes](https://github.com/kayne-lee/ora/releases/tag/v0.1.1).
 
 ### Build from source
 
 Requires **macOS 26** and the **Swift 6.2** toolchain.
 
 ```bash
-git clone https://github.com/kayne-lee/tokamak.git
-cd tokamak
+git clone https://github.com/kayne-lee/ora.git
+cd ora
 ./scripts/build-app.sh
 open build/Ora.app
 ```

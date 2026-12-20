@@ -6,7 +6,7 @@ Ora reads credentials that other CLIs save locally. Please do not open a public 
 
 Use GitHub's private vulnerability reporting:
 
-**https://github.com/kayne-lee/tokamak/security/advisories/new**
+**https://github.com/kayne-lee/ora/security/advisories/new**
 
 Include:
 

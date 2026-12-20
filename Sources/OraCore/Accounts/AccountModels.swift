@@ -119,9 +119,10 @@ public struct UsageDashboard: Codable, Sendable, Equatable {
     public var updatedAt: Date
 
     public init(accounts: [AccountUsage], updatedAt: Date = Date()) {
+        // Most left first: with several accounts, the one to switch to next is on top.
         self.accounts = accounts.sorted { lhs, rhs in
             switch (lhs.lowestPercentLeft, rhs.lowestPercentLeft) {
-            case let (l?, r?) where l != r: return l < r
+            case let (l?, r?) where l != r: return l > r
             case (.some, nil): return true
             case (nil, .some): return false
             default: return lhs.account.service.displayName < rhs.account.service.displayName
@@ -130,12 +131,19 @@ public struct UsageDashboard: Codable, Sendable, Equatable {
         self.updatedAt = updatedAt
     }
 
+    /// Each service counts its best account, so draining one of several logins in turn does not
+    /// raise the alarm; the ring then shows the service with the least left.
     public var lowestPercentLeft: Double? {
-        accounts.compactMap(\.lowestPercentLeft).min()
+        var best: [AccountService: Double] = [:]
+        for usage in accounts {
+            guard let left = usage.lowestPercentLeft else { continue }
+            best[usage.account.service] = max(best[usage.account.service] ?? left, left)
+        }
+        return best.values.min()
     }
 
     public var severity: LimitSeverity {
-        accounts.map(\.severity).max() ?? .normal
+        lowestPercentLeft.map { LimitSeverity.from(usedPercent: 100 - $0) } ?? .normal
     }
 
     public static let empty = UsageDashboard(accounts: [], updatedAt: Date(timeIntervalSince1970: 0))

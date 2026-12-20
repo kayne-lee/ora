@@ -31,7 +31,7 @@ struct AccountStoreTests {
         #expect(store.accounts.count == 2)
     }
 
-    @Test func dashboardSortsByLowestLeft() {
+    @Test func dashboardSortsByMostLeft() {
         func usage(_ service: AccountService, used: Double?) -> AccountUsage {
             AccountUsage(
                 account: ConnectedAccount(service: service),
@@ -40,8 +40,26 @@ struct AccountStoreTests {
         }
         let a = usage(.claude, used: 10), b = usage(.codex, used: 95), c = usage(.gemini, used: nil)
         let dashboard = UsageDashboard(accounts: [a, b, c])
-        #expect(dashboard.accounts.map(\.id) == [b.id, a.id, c.id])
+        #expect(dashboard.accounts.map(\.id) == [a.id, b.id, c.id])
         #expect(dashboard.lowestPercentLeft == 5)
         #expect(dashboard.severity == .critical)
+    }
+
+    @Test func ringUsesBestAccountPerService() {
+        func usage(_ service: AccountService, used: Double) -> AccountUsage {
+            AccountUsage(
+                account: ConnectedAccount(service: service),
+                windows: [RateLimitWindow(id: "w", label: "5h", usedPercent: used, windowMinutes: 300)]
+            )
+        }
+        // Two drained Claude logins don't matter while a third is fresh.
+        let rotating = UsageDashboard(accounts: [usage(.claude, used: 99), usage(.claude, used: 96), usage(.claude, used: 30)])
+        #expect(rotating.lowestPercentLeft == 70)
+        #expect(rotating.severity == .normal)
+
+        // Every Claude login is low: Codex being fresh doesn't hide it.
+        let drained = UsageDashboard(accounts: [usage(.claude, used: 99), usage(.claude, used: 85), usage(.codex, used: 10)])
+        #expect(drained.lowestPercentLeft == 15)
+        #expect(drained.severity == .warning)
     }
 }

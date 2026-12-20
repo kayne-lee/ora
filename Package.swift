@@ -3,37 +3,37 @@
 import PackageDescription
 
 let package = Package(
-    name: "Tokamak",
+    name: "Ora",
     platforms: [
         .macOS(.v26)
     ],
     products: [
         .library(
-            name: "TokamakCore",
-            targets: ["TokamakCore"]
+            name: "OraCore",
+            targets: ["OraCore"]
         ),
         .executable(
-            name: "Tokamak",
-            targets: ["Tokamak"]
+            name: "Ora",
+            targets: ["Ora"]
         )
     ],
     targets: [
         .target(
-            name: "TokamakCore",
-            path: "Sources/TokamakCore"
+            name: "OraCore",
+            path: "Sources/OraCore"
         ),
         .executableTarget(
-            name: "Tokamak",
-            dependencies: ["TokamakCore"],
-            path: "Sources/Tokamak",
+            name: "Ora",
+            dependencies: ["OraCore"],
+            path: "Sources/Ora",
             resources: [
                 .process("Resources")
             ]
         ),
         .testTarget(
-            name: "TokamakTests",
-            dependencies: ["TokamakCore"],
-            path: "Tests/TokamakTests",
+            name: "OraTests",
+            dependencies: ["OraCore"],
+            path: "Tests/OraTests",
             resources: [
                 .copy("Fixtures")
             ]

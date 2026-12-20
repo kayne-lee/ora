@@ -367,14 +367,6 @@ code {
   min-width: 0;
 }
 
-.eyebrow {
-  margin-bottom: 20px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--tertiary);
-}
 
 h1 {
   font-size: clamp(3.2rem, 6.4vw, 5.6rem);
@@ -802,14 +794,6 @@ h1 {
   margin-bottom: 36px;
 }
 
-.section-eyebrow {
-  margin-bottom: 14px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--tertiary);
-}
 
 .section h2 {
   font-size: clamp(1.9rem, 3.6vw, 2.8rem);
@@ -1450,12 +1434,6 @@ h1 {
   gap: 32px;
 }
 
-.footer-brand p {
-  margin: 18px 0 6px;
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-}
 
 .footer-license {
   font-size: 11px;
@@ -1686,9 +1664,6 @@ h1 {
     gap: 10px;
   }
 
-  .footer-brand p {
-    font-size: 1.7rem;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

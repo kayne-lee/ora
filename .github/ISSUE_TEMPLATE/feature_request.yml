@@ -12,7 +12,7 @@ body:
   - type: textarea
     id: proposal
     attributes:
-      label: What would you like Tokamak to do?
+      label: What would you like Ora to do?
     validations:
       required: true
   - type: textarea

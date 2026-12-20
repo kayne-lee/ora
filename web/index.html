@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tokamak — five agents, one ring</title>
-<meta name="description" content="A native macOS menu bar app that shows the limits behind Claude Code, Codex, Antigravity, Grok, and OpenCode in one ring. It reuses the login each CLI already saved.">
+<title>Ora: AI agent limits in your menu bar</title>
+<meta name="description" content="A macOS menu bar app that shows how much is left of your Claude Code, Codex, Antigravity, Grok, and OpenCode limits in one ring, using the login each CLI already saved.">
 <meta name="theme-color" content="#e9edf2">
 <meta name="color-scheme" content="light dark">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Tokamak">
-<meta property="og:title" content="Tokamak — five agents, one ring">
-<meta property="og:description" content="A macOS menu bar app for the limits behind Claude Code, Codex, Antigravity, Grok, and OpenCode. No new account, no key to paste.">
+<meta property="og:site_name" content="Ora">
+<meta property="og:title" content="Ora: AI agent limits in your menu bar">
+<meta property="og:description" content="A macOS menu bar app that shows how much is left of your Claude Code, Codex, Antigravity, Grok, and OpenCode limits, using the login each CLI already saved.">
 <meta property="og:url" content="https://tokamak-eight.vercel.app/">
 <meta property="og:image" content="https://tokamak-eight.vercel.app/assets/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Tokamak — five agents, one ring">
-<meta name="twitter:description" content="A macOS menu bar app for the limits behind Claude Code, Codex, Antigravity, Grok, and OpenCode.">
+<meta name="twitter:title" content="Ora: AI agent limits in your menu bar">
+<meta name="twitter:description" content="A macOS menu bar app that shows how much is left of your Claude Code, Codex, Antigravity, Grok, and OpenCode limits.">
 <meta name="twitter:image" content="https://tokamak-eight.vercel.app/assets/og.png">
 <link rel="canonical" href="https://tokamak-eight.vercel.app/">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -30,11 +30,11 @@
 
 <header class="site-header">
   <div class="header-inner">
-    <a class="brand" href="#top" aria-label="Tokamak home">
+    <a class="brand" href="#top" aria-label="Ora home">
       <svg class="brand-ring" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
         <circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/>
       </svg>
-      <span>Tokamak</span>
+      <span>Ora</span>
     </a>
 
     <nav class="nav" aria-label="Sections">
@@ -64,15 +64,14 @@
 <main id="main">
   <section class="hero" id="top">
     <div class="hero-copy">
-      <p class="eyebrow">macOS 26 · menu bar utility</p>
-      <h1>Five agents.<br>One ring.</h1>
-      <p class="lede">Tokamak shows the limits behind Claude Code, Codex, Antigravity, Grok, and OpenCode in one menu bar ring. It reuses the login each CLI already saved. No new account, no key to paste.</p>
+      <h1>Your AI agent limits, in the menu bar.</h1>
+      <p class="lede">Ora shows how much is left of your Claude Code, Codex, Antigravity, Grok, and OpenCode limits in one menu bar ring. It uses the login each CLI already saved, so there is nothing to set up.</p>
       <div class="actions">
         <a class="btn btn-primary" href="https://github.com/kayne-lee/tokamak/releases/download/v0.1.1/Tokamak.dmg">Download for macOS</a>
         <a class="btn btn-glass" href="https://github.com/kayne-lee/tokamak">View source</a>
       </div>
       <p class="fine">Free · MIT · Apple silicon · macOS 26</p>
-      <p class="demo-link"><a href="demo.html">Watch the 6-second demo →</a></p>
+      <p class="demo-link"><a href="demo.html">Watch the demo</a></p>
     </div>
 
     <div class="hero-visual">
@@ -81,7 +80,7 @@
           <div class="menubar-left">
             <span class="menubar-brand">
               <svg width="11" height="11" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-              Tokamak
+              Ora
             </span>
             <span class="menubar-menu">File</span>
             <span class="menubar-menu">Edit</span>
@@ -90,7 +89,7 @@
             <span class="menubar-menu">Help</span>
           </div>
           <div class="menubar-right">
-            <button class="menubar-extra" id="menubar-ring" type="button" aria-label="Open Tokamak" aria-expanded="true">
+            <button class="menubar-extra" id="menubar-ring" type="button" aria-label="Open Ora" aria-expanded="true">
               <svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
             </button>
             <span class="menubar-clock">Mon 12:34 AM</span>
@@ -205,9 +204,8 @@
 
   <section class="section" id="features">
     <div class="section-head reveal">
-      <p class="section-eyebrow">01 — One glance</p>
-      <h2>The menu bar is the app.</h2>
-      <p class="section-lede">One ring shows the lowest limit across every connected account. It stays quiet until a limit gets close, then tints amber at 80% used and red at 95%.</p>
+      <h2>One ring for every limit</h2>
+      <p class="section-lede">The ring shows the lowest limit across your connected accounts. It turns amber at 80% used and red at 95%.</p>
     </div>
 
     <div class="glass-card ring-states reveal">
@@ -231,9 +229,8 @@
 
   <section class="section" id="accounts">
     <div class="section-head reveal">
-      <p class="section-eyebrow">02 — Every account</p>
-      <h2>Open the ring.</h2>
-      <p class="section-lede">5-hour, weekly, and monthly windows. Hover a row for its reset time. Each account keeps the login it already has, so there is no new account to create.</p>
+      <h2>Accounts and windows</h2>
+      <p class="section-lede">Click the ring to see each account's 5-hour, weekly, and monthly windows. Hover a row for its reset time.</p>
     </div>
 
     <div class="accounts-grid reveal">
@@ -342,17 +339,16 @@
           <span class="agent-name">More agents</span>
           <span class="plan">Soon</span>
         </div>
-        <p class="quiet-copy">Each provider is a small, isolated reader. Add another CLI when you need it.</p>
-        <a class="quiet-link" href="https://github.com/kayne-lee/tokamak/blob/main/CONTRIBUTING.md">Contribute a provider →</a>
+        <p class="quiet-copy">Each provider is one small file that reads one CLI's usage.</p>
+        <a class="quiet-link" href="https://github.com/kayne-lee/tokamak/blob/main/CONTRIBUTING.md">Contribute a provider</a>
       </article>
     </div>
   </section>
 
   <section class="section" id="forecast">
     <div class="section-head reveal">
-      <p class="section-eyebrow">03 — Forecast</p>
-      <h2>Know before you run out.</h2>
-      <p class="section-lede">Rows stay quiet: just what's left. Hover one to see when it resets. If your pace since the window started would use it up first, Tokamak says when, in orange.</p>
+      <h2>Run-out forecast</h2>
+      <p class="section-lede">Rows show only what's left. Hover one to see when it resets. If your pace since the window started would use it up before then, Ora shows roughly when, in orange.</p>
     </div>
 
     <div class="forecast-grid reveal">
@@ -406,9 +402,8 @@
   <section class="section" id="settings">
     <div class="settings-grid">
       <div class="section-head reveal">
-        <p class="section-eyebrow">04 — Settings</p>
-        <h2>Set it once.</h2>
-        <p class="section-lede">Launch at login, refresh interval, and alerts when an account is running low. The app is a menu bar extra, so there is no Dock icon and no window to manage.</p>
+        <h2>Settings</h2>
+        <p class="section-lede">Choose how often Ora refreshes, whether it opens at login, and whether it alerts you when an account runs low. Ora lives in the menu bar and has no Dock icon.</p>
         <ul class="check-list">
           <li>Launch at login</li>
           <li>Refresh every 10 seconds to 5 minutes</li>
@@ -416,7 +411,7 @@
         </ul>
       </div>
 
-      <div class="settings-window reveal" role="img" aria-label="Tokamak Settings window showing the General pane">
+      <div class="settings-window reveal" role="img" aria-label="Ora Settings window showing the General pane">
         <div class="window-titlebar">
           <span class="traffic red"></span>
           <span class="traffic yellow"></span>
@@ -442,7 +437,7 @@
               <span>Notify when an account is running low</span>
               <span class="toggle"><span></span></span>
             </div>
-            <p class="form-caption">Tokamak alerts once when a limit drops to 20% left and again at 5% left.</p>
+            <p class="form-caption">Ora alerts once when a limit drops to 20% left and again at 5% left.</p>
           </div>
         </div>
       </div>
@@ -451,35 +446,33 @@
 
   <section class="section" id="privacy">
     <div class="section-head reveal">
-      <p class="section-eyebrow">05 — Privacy</p>
-      <h2>Usage only.</h2>
-      <p class="section-lede">Tokamak reads usage fields, never prompt content. It never writes to the agent folders. There is no Tokamak account, no analytics, and no telemetry.</p>
+      <h2>Privacy</h2>
+      <p class="section-lede">Ora reads usage numbers only. It doesn't read prompts or responses, and it sends no analytics or telemetry.</p>
     </div>
 
     <div class="privacy-grid reveal">
       <article class="privacy-card">
         <svg class="privacy-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M7 15v-3M11 15V8M15 15v-5M19 15V5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-        <h3>Usage, not content</h3>
-        <p>Token counts, limit percentages, and reset times. Never prompts or responses.</p>
+        <h3>What it reads</h3>
+        <p>Token counts, limit percentages, plan names, and reset times.</p>
       </article>
       <article class="privacy-card">
         <svg class="privacy-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10M12 14v2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
         <h3>Read-only on disk</h3>
-        <p>It never writes to <code>~/.claude</code>, <code>~/.codex</code>, or <code>~/.local/share/opencode</code>.</p>
+        <p>It opens <code>~/.claude</code>, <code>~/.codex</code>, and <code>~/.local/share/opencode</code> read-only.</p>
       </article>
       <article class="privacy-card">
         <svg class="privacy-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="3.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-        <h3>No account</h3>
-        <p>It uses the login each CLI already saved. Tokamak runs each CLI's own usage command, or calls the same usage endpoint that CLI uses. Nothing else goes over the network.</p>
+        <h3>Network</h3>
+        <p>Ora runs each CLI's own usage command, or calls the same usage endpoint that CLI uses. Nothing else goes over the network.</p>
       </article>
     </div>
   </section>
 
   <section class="section" id="download">
     <div class="section-head reveal">
-      <p class="section-eyebrow">06 — Download</p>
-      <h2>Download or build it.</h2>
-      <p class="section-lede">Tokamak 0.1.1 is an Apple silicon build for macOS 26. It is ad-hoc signed, not notarized, so macOS may ask you to confirm the first launch.</p>
+      <h2>Download</h2>
+      <p class="section-lede">Ora 0.1.1 is an Apple silicon build for macOS 26. It is ad-hoc signed, not notarized, so macOS may ask you to confirm the first launch.</p>
     </div>
 
     <div class="download-grid reveal">
@@ -487,10 +480,10 @@
         <img class="app-icon" src="assets/appicon.png" alt="" width="64" height="64">
         <div class="download-copy">
           <div class="download-title-row">
-            <span class="download-name">Tokamak 0.1.1</span>
+            <span class="download-name">Ora 0.1.1</span>
             <span class="download-tag">Apple silicon</span>
           </div>
-          <p class="fine">If macOS blocks it, right-click the app → Open the first time.</p>
+          <p class="fine">If macOS blocks it, right-click the app and choose Open.</p>
           <a class="btn btn-primary btn-download" href="https://github.com/kayne-lee/tokamak/releases/download/v0.1.1/Tokamak.dmg">Download for macOS</a>
           <div class="download-links">
             <a href="https://github.com/kayne-lee/tokamak/releases/tag/v0.1.1">Release notes</a>
@@ -500,7 +493,7 @@
           <ol class="download-steps">
             <li>Open <strong>Settings → Accounts</strong>.</li>
             <li>Choose <strong>+ Add Account…</strong>.</li>
-            <li>Connect the login it already has.</li>
+            <li>Pick the login to connect.</li>
           </ol>
         </div>
       </div>
@@ -516,7 +509,7 @@
           <pre><code id="install-code"><span class="line"><span class="prompt">$</span> <span class="cmd">git clone https://github.com/kayne-lee/tokamak.git</span></span>
 <span class="line"><span class="prompt">$</span> <span class="cmd">cd tokamak</span></span>
 <span class="line"><span class="prompt">$</span> <span class="cmd">./scripts/build-app.sh</span></span>
-<span class="line"><span class="prompt">$</span> <span class="cmd">open build/Tokamak.app</span></span></code></pre>
+<span class="line"><span class="prompt">$</span> <span class="cmd">open build/Ora.app</span></span></code></pre>
         </div>
         <a class="btn btn-glass btn-small" href="https://github.com/kayne-lee/tokamak">View on GitHub</a>
       </div>
@@ -530,9 +523,8 @@
     <div class="footer-brand">
       <a class="brand" href="#top">
         <svg class="brand-ring" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-        <span>Tokamak</span>
+        <span>Ora</span>
       </a>
-      <p>Contains your token burn.</p>
       <span class="footer-license">MIT licensed · open source</span>
     </div>
     <nav class="footer-links" aria-label="Project links">

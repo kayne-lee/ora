@@ -13,7 +13,7 @@ function syncThemeMeta() {
 }
 
 const themeParam = new URLSearchParams(window.location.search).get("theme");
-const savedTheme = localStorage.getItem("tokamak-theme");
+const savedTheme = localStorage.getItem("ora-theme");
 if (themeParam === "light" || themeParam === "dark") {
   root.dataset.theme = themeParam;
 } else if (savedTheme === "light" || savedTheme === "dark") {
@@ -25,7 +25,7 @@ if (themeButton) {
   themeButton.addEventListener("click", () => {
     const next = resolvedTheme() === "dark" ? "light" : "dark";
     root.dataset.theme = next;
-    localStorage.setItem("tokamak-theme", next);
+    localStorage.setItem("ora-theme", next);
     syncThemeMeta();
   });
 }

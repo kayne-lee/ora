@@ -9,14 +9,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var onReopen: (() -> Void)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApplication.shared.setActivationPolicy(.accessory)
         // Start at login, but only for the installed copy, not dev builds. Turn off in System Settings > Login Items.
         if Bundle.main.bundlePath.hasPrefix("/Applications/"), SMAppService.mainApp.status != .enabled {
             try? SMAppService.mainApp.register()
         }
     }
 
-    // Opening Ora again from Launchpad, Spotlight or Finder while it runs: show Settings, since there is no window.
+    // Clicking the Dock icon, or opening Ora again from Launchpad, Spotlight or Finder: show Settings.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         onReopen?()
         return true

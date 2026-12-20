@@ -59,7 +59,7 @@ Each provider is small and isolated:
 - `Sources/OraCore/Store/UsageStore.swift` refreshes accounts in parallel and caches the last snapshot.
 - `Sources/Ora/Views/` is the menu bar label, popover, and Settings window.
 
-The app is a menu bar extra (`LSUIElement`), so it has no Dock icon. It uses SwiftUI, system materials, and a template menu bar image that adapts to light and dark menu bars.
+Ora lives in the menu bar and also has a Dock icon, which opens Settings. It uses SwiftUI, system materials, and a template menu bar image that adapts to light and dark menu bars.
 
 ## Privacy
 

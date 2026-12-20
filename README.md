@@ -30,9 +30,9 @@ The OpenCode database and the CLI folders are opened read-only. Ora never refres
 
 ### Download
 
-[Download Ora 0.1.1 for macOS](https://github.com/kayne-lee/ora/releases/download/v0.1.1/Tokamak.dmg) (Apple silicon).
+[Download Ora 0.2.0 for macOS](https://github.com/kayne-lee/ora/releases/download/v0.2.0/Ora.dmg) (Apple silicon).
 
-The build is ad-hoc signed, not notarized. On first launch macOS may ask you to confirm; right-click the app and choose **Open**. The SHA-256 is in the [release notes](https://github.com/kayne-lee/ora/releases/tag/v0.1.1).
+The build is ad-hoc signed, not notarized. On first launch macOS may ask you to confirm; right-click the app and choose **Open**. The SHA-256 is in the [release notes](https://github.com/kayne-lee/ora/releases/tag/v0.2.0).
 
 ### Build from source
 
@@ -79,6 +79,7 @@ Ora runs in the menu bar and shows in the Dock only while its Settings window is
 ```bash
 swift test
 ./scripts/build-app.sh     # release build + app bundle + ad-hoc signature
+./scripts/make-dmg.sh      # the app packed into build/Ora.dmg, with its SHA-256
 ```
 
 The landing page is static:
@@ -96,6 +97,7 @@ Sources/OraCore/       providers, models, store, cache, notifications
 Tests/OraTests/        parser and provider tests with fixtures
 web/                       static landing page (no build step)
 scripts/build-app.sh       package and sign the app
+scripts/make-dmg.sh        build the release DMG
 Packaging/                 Info.plist and app icon
 PRD.md                     original product notes
 ```
